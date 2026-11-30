@@ -30,7 +30,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@tsconfig/node26": "^26.0.2",
-    "@types/jsdom": "^28.0.3",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vitest/coverage-v8": "^5.1.1",
