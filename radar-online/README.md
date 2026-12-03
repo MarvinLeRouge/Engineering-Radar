@@ -98,8 +98,8 @@ breaks. In a README:
 Locally, Traefik exposes it at `radar-online.marvinlerouge.local/api`, with its
 database at `<RADAR_PROJECT_PATH>/radar-online.db` (the shared `radar-data`
 bind mount). The container does not migrate on start: run the Alembic command
-above first. The hosted deployment at `radar.marvinlerouge.dev` comes with
-CHORE-012.
+above first. The hosted deployment at `radar.marvinlerouge.dev` is described
+in [operations](../docs/operations.md#deploying-radar-online).
 
 ## Backups
 
@@ -109,4 +109,5 @@ Writes `radar-online-<UTC timestamp>.db`, a consistent copy made with SQLite's
 online backup API (safe while the service writes, no `sqlite3` binary needed),
 and keeps only the 14 most recent copies in the folder. In Docker:
 `docker compose exec radar-online radar-online backup /data/backups`. Run it
-daily into a folder outside the container (cron on the server, CHORE-012).
+daily into a folder outside the container (cron on the server, see
+[operations](../docs/operations.md#deploying-radar-online)).

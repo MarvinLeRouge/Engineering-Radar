@@ -1,0 +1,66 @@
+# radar-online in production on radar.marvinlerouge.dev (CHORE-012). Deployed by
+# .github/workflows/build-push-deploy.yml into ~/marvinlerouge.dev/radar-online/compose/.
+# Container config only comes from env_file; the only interpolated variable is the image
+# tag the workflow sets, with a default so manual commands on the VPS work too.
+name: radar-online
+
+services:
+  radar-online:
+    image: ghcr.io/marvinlerouge/engineering-radar/radar-online:${IMAGE_TAG:-latest}
+    container_name: radar-online-api
+    expose:
+      - "8000"
+    env_file:
+      - ../shared/env/app.env
+    volumes:
+      - radar_online_data:/data
+    # Traefik only routes to the container once this probe passes.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 3s
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-public"
+      - "traefik.http.routers.radar-online-api.rule=Host(`radar.marvinlerouge.dev`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.radar-online-api.entrypoints=websecure"
+      - "traefik.http.routers.radar-online-api.tls=true"
+      - "traefik.http.routers.radar-online-api.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.radar-online-api.service=radar-online-api"
+      - "traefik.http.services.radar-online-api.loadbalancer.server.port=8000"
+    networks:
+      - traefik-public
+
+  radar-online-dashboard:
+    image: ghcr.io/marvinlerouge/engineering-radar/radar-online-dashboard:${IMAGE_TAG:-latest}
+    container_name: radar-online-dashboard
+    expose:
+      - "80"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-public"
+      - "traefik.http.routers.radar-online-dashboard.rule=Host(`radar.marvinlerouge.dev`)"
+      - "traefik.http.routers.radar-online-dashboard.entrypoints=websecure"
+      - "traefik.http.routers.radar-online-dashboard.tls=true"
+      - "traefik.http.routers.radar-online-dashboard.tls.certresolver=letsencrypt"
+      - "traefik.http.services.radar-online-dashboard.loadbalancer.server.port=80"
+    networks:
+      - traefik-public
+
+volumes:
+  radar_online_data:
+
+networks:
+  traefik-public:
+    external: true

@@ -151,6 +151,37 @@ RADAR_LOG_FORMAT=json uv run radar-audit run some-repo 2>&1 >/dev/null \
 
 **Logs and Sentry are complementary.** Sentry (above) collects *errors*: grouped exceptions, stack traces, alerts. Logs record *everything that happens*, including when nothing fails: durations, decisions, steps. When Sentry is enabled, the most recent log lines are attached to each error it reports as breadcrumbs. To search logs across days or build dashboards, see the [log aggregation guide](guides/log-aggregation.md) (Loki and Grafana, optional, not part of this project's stack).
 
+## Deploying radar-online
+
+radar-online (API and public dashboard) runs on the VPS at
+`radar.marvinlerouge.dev`, behind its Traefik (Let's Encrypt). The local
+services stay local. `.github/workflows/build-push-deploy.yml` runs after CI
+passes on `main` (or by hand): it builds both images
+(`ghcr.io/marvinlerouge/engineering-radar/radar-online` and
+`radar-online-dashboard`, built with `VITE_RADAR_MODE=online`), pushes them to
+GHCR tagged with the commit, then over SSH fetches `docker-compose.prod.yml`
+and `deploy/radar-online-backup.sh` of that commit into
+`~/marvinlerouge.dev/radar-online/compose/`, pulls, runs `alembic upgrade
+head`, starts the stack and waits for the API healthcheck.
+
+One-time setup:
+
+- Repository secrets: `DEPLOY_SSH_HOST`, `DEPLOY_SSH_USER`,
+  `DEPLOY_SSH_PRIVATE_KEY`; optional `VITE_SENTRY_DSN`.
+- On the VPS: `~/marvinlerouge.dev/radar-online/shared/env/app.env` from
+  [`deploy/app.env.example`](../deploy/app.env.example), `chmod 600`. The
+  containers only read it through `env_file`.
+- After the first deployment, create the admin account:
+  `docker compose -f docker-compose.prod.yml exec radar-online radar-online
+  create-account ...` (from the `compose/` folder), then put
+  `RADAR_ONLINE_URL=https://radar.marvinlerouge.dev` and the printed key in the
+  local `.env`.
+- Daily backup, by cron on the VPS (copies kept in
+  `~/marvinlerouge.dev/radar-online/backups/`, 14 most recent):
+  `15 3 * * * ~/marvinlerouge.dev/radar-online/compose/radar-online-backup.sh >> ~/marvinlerouge.dev/radar-online/backups/backup.log 2>&1`.
+- Restore: stop `radar-online`, copy a backup over `/data/radar-online.db` in
+  the `radar_online_data` volume (`docker compose cp`), start it again.
+
 ## CI / automation
 
 - `CHANGELOG.md` is regenerated primarily by a local `post-commit` hook wired into the `pre-commit` framework (`scripts/changelog-post-commit.sh`, runs git-cliff and folds the result into the same commit), so feature PRs already carry their own changelog entry

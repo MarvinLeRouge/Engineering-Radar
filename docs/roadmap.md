@@ -155,11 +155,11 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] FEAT-047 - Dashboard "Upload report" button: preview modal with confirmation, success link to the public page, error states
 - [x] FEAT-048 - Dashboard online build mode: online router and API client, report with global and category gauges only, trends, self-assessed note, no roadmap, findings, verdicts or settings
 - [x] CHORE-011 - Harden radar-online: rate limits, keys and tokens kept out of logs and Sentry, daily SQLite backup
-- [ ] CHORE-012 - Deploy radar-online on the VPS behind Traefik (`radar.marvinlerouge.dev`, HTTPS), server `.env`, Brevo sender verified, backups scheduled
+- [x] CHORE-012 - Deploy radar-online on the VPS behind Traefik (`radar.marvinlerouge.dev`, HTTPS): production compose (API and public dashboard, env_file only), GHCR build and SSH deploy workflow after CI on main with migrations and a health wait, server `app.env` template, daily backup script for cron
 
 **Second milestone: self-service accounts.** Email registration with admin approval, key regeneration, unpublishing and deletion, the public registration pages and the user guide.
 
-- [ ] FEAT-038 - Email sending: SMTP through the Brevo relay in production, Maildev locally, text templates for every flow
+- [ ] FEAT-038 - Email sending: SMTP through the Brevo relay in production (Brevo sender verified, moved here from CHORE-012), Maildev locally, text templates for every flow
 - [ ] FEAT-039 - Registration request and email confirmation: rate-limited request endpoint with honeypot, confirmation link leading to a page with an explicit confirm button, then admin notification
 - [ ] FEAT-040 - Admin review: review link leading to a page with accept and refuse buttons; acceptance emails a one-time key reveal link, refusal emails a short notice
 - [ ] FEAT-041 - API key reveal and regeneration: first key shown once from the reveal link; lost-key request by email, regeneration page that revokes previous keys

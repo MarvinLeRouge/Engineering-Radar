@@ -159,6 +159,38 @@ RADAR_LOG_FORMAT=json uv run radar-audit run some-repo 2>&1 >/dev/null \
 
 **Logs et Sentry sont complémentaires.** Sentry (ci-dessus) collecte les *erreurs* : exceptions regroupées, stack traces, alertes. Les logs enregistrent *tout ce qui se passe*, y compris quand rien ne plante : durées, décisions, étapes. Quand Sentry est activé, les dernières lignes de log sont jointes à chaque erreur qu'il remonte, sous forme de fil d'Ariane (breadcrumbs). Pour chercher dans les logs sur plusieurs jours ou construire des tableaux de bord, voir le [guide d'agrégation des logs](guides/log-aggregation.fr.md) (Loki et Grafana, optionnels, hors de la stack du projet).
 
+## Déployer radar-online
+
+radar-online (API et dashboard public) tourne sur le VPS, sur
+`radar.marvinlerouge.dev`, derrière son Traefik (Let's Encrypt). Les services
+locaux restent locaux. `.github/workflows/build-push-deploy.yml` tourne après
+une CI verte sur `main` (ou à la main) : il construit les deux images
+(`ghcr.io/marvinlerouge/engineering-radar/radar-online` et
+`radar-online-dashboard`, construite avec `VITE_RADAR_MODE=online`), les pousse
+sur GHCR avec le tag du commit, puis en SSH récupère `docker-compose.prod.yml`
+et `deploy/radar-online-backup.sh` de ce commit dans
+`~/marvinlerouge.dev/radar-online/compose/`, pull, lance `alembic upgrade
+head`, démarre la stack et attend le healthcheck de l'API.
+
+Mise en place, une seule fois :
+
+- Secrets du dépôt : `DEPLOY_SSH_HOST`, `DEPLOY_SSH_USER`,
+  `DEPLOY_SSH_PRIVATE_KEY` ; `VITE_SENTRY_DSN` en option.
+- Sur le VPS : `~/marvinlerouge.dev/radar-online/shared/env/app.env` à partir
+  de [`deploy/app.env.example`](../deploy/app.env.example), `chmod 600`. Les
+  conteneurs ne le lisent que par `env_file`.
+- Après le premier déploiement, créer le compte admin :
+  `docker compose -f docker-compose.prod.yml exec radar-online radar-online
+  create-account ...` (depuis le dossier `compose/`), puis mettre
+  `RADAR_ONLINE_URL=https://radar.marvinlerouge.dev` et la clé affichée dans le
+  `.env` local.
+- Sauvegarde quotidienne, par cron sur le VPS (copies gardées dans
+  `~/marvinlerouge.dev/radar-online/backups/`, les 14 plus récentes) :
+  `15 3 * * * ~/marvinlerouge.dev/radar-online/compose/radar-online-backup.sh >> ~/marvinlerouge.dev/radar-online/backups/backup.log 2>&1`.
+- Restauration : arrêter `radar-online`, copier une sauvegarde sur
+  `/data/radar-online.db` dans le volume `radar_online_data`
+  (`docker compose cp`), le redémarrer.
+
 ## CI / automatisation
 
 - `CHANGELOG.md` est régénéré principalement par un hook local `post-commit` intégré au framework `pre-commit` (`scripts/changelog-post-commit.sh`, exécute git-cliff et intègre le résultat dans le même commit), si bien que les PR de fonctionnalité contiennent déjà leur propre entrée de changelog

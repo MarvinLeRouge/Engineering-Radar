@@ -105,7 +105,7 @@ En local, Traefik l'expose sur `radar-online.marvinlerouge.local/api`, avec sa
 base dans `<RADAR_PROJECT_PATH>/radar-online.db` (le bind mount partagé
 `radar-data`). Le conteneur ne migre pas au démarrage : lancer d'abord la
 commande Alembic ci-dessus. Le déploiement hébergé sur `radar.marvinlerouge.dev`
-arrive avec CHORE-012.
+est décrit dans l'[exploitation](../docs/operations.fr.md#déployer-radar-online).
 
 ## Sauvegardes
 
@@ -116,4 +116,4 @@ de sauvegarde à chaud de SQLite (sûre pendant que le service écrit, sans beso
 du binaire `sqlite3`), et ne garde que les 14 copies les plus récentes du
 dossier. Sous Docker : `docker compose exec radar-online radar-online backup
 /data/backups`. À lancer chaque jour vers un dossier hors du conteneur (cron
-sur le serveur, CHORE-012).
+sur le serveur, voir l'[exploitation](../docs/operations.fr.md#déployer-radar-online)).

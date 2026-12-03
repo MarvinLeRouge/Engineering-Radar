@@ -1,0 +1,141 @@
+name: Build, Push & Deploy
+
+on:
+  # Runs once CI has passed on main.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  # Manual trigger, e.g. for the first deployment or a redeploy.
+  workflow_dispatch:
+
+# One deployment at a time; a newer one waits instead of racing the running one.
+concurrency:
+  group: deploy-radar-online
+  cancel-in-progress: false
+
+jobs:
+  # Build the radar-online API and its public dashboard and push both to GHCR, tagged
+  # with the commit SHA. Build and push are one step: a separate job would have to move
+  # the images between runners.
+  build-and-push:
+    name: Build & push
+    runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success')
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      repo: ${{ steps.sha.outputs.repo }}
+
+    steps:
+      - name: Resolve SHA
+        id: sha
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          echo "sha=${RUN_SHA:-$GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "repo=$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.sha.outputs.sha }}
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push radar-online image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          # The repository root: the image also needs the uv workspace and radar-core.
+          context: .
+          file: radar-online/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.sha.outputs.repo }}/radar-online:latest
+            ghcr.io/${{ steps.sha.outputs.repo }}/radar-online:${{ steps.sha.outputs.sha }}
+
+      - name: Build & push radar-online dashboard image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./radar-dashboard
+          file: radar-dashboard/Dockerfile
+          push: true
+          build-args: |
+            VITE_RADAR_MODE=online
+            VITE_SENTRY_DSN=${{ secrets.VITE_SENTRY_DSN }}
+            VITE_SENTRY_ENVIRONMENT=production
+          tags: |
+            ghcr.io/${{ steps.sha.outputs.repo }}/radar-online-dashboard:latest
+            ghcr.io/${{ steps.sha.outputs.repo }}/radar-online-dashboard:${{ steps.sha.outputs.sha }}
+
+  # Deploy the images pushed above to the VPS over SSH.
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Deploy to VPS
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          SHA: ${{ needs.build-and-push.outputs.sha }}
+          REPO: ${{ needs.build-and-push.outputs.repo }}
+        with:
+          host: ${{ secrets.DEPLOY_SSH_HOST }}
+          username: ${{ secrets.DEPLOY_SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          script_stop: true
+          envs: GHCR_TOKEN,ACTOR,SHA,REPO
+          script: |
+            set -Eeuo pipefail
+            root="$HOME/marvinlerouge.dev/radar-online"
+
+            echo "==> Check the server env file"
+            test -f "$root/shared/env/app.env" \
+              || { echo "Missing $root/shared/env/app.env (template: deploy/app.env.example)"; exit 1; }
+
+            echo "==> Fetch the compose file and backup script (commit: ${SHA})"
+            mkdir -p "$root/compose" "$root/backups"
+            raw="https://raw.githubusercontent.com/${REPO}/${SHA}"
+            curl -fsSL "$raw/docker-compose.prod.yml" -o "$root/compose/docker-compose.prod.yml"
+            curl -fsSL "$raw/deploy/radar-online-backup.sh" -o "$root/compose/radar-online-backup.sh"
+            chmod +x "$root/compose/radar-online-backup.sh"
+            cd "$root/compose"
+
+            # Pin the images pushed above for this commit instead of the compose default (latest).
+            export IMAGE_TAG="${SHA}"
+
+            echo "==> Authenticate with GHCR"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+            echo "==> Pull new images"
+            docker compose -f docker-compose.prod.yml pull
+
+            echo "==> Run pending migrations"
+            docker compose -f docker-compose.prod.yml run --rm --no-deps radar-online \
+              alembic -c radar-online/alembic.ini upgrade head
+
+            echo "==> Start all services"
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+
+            echo "==> Wait for radar-online to be healthy"
+            timeout 90 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" radar-online-api)" = healthy ]; do sleep 3; done' \
+              || { docker compose -f docker-compose.prod.yml logs --tail 50 radar-online; exit 1; }
+
+            echo "==> Stack status"
+            docker compose -f docker-compose.prod.yml ps
