@@ -156,11 +156,11 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] FEAT-047 - Bouton « Upload report » du dashboard : modale d'aperçu avec confirmation, lien vers la page publique en cas de succès, états d'erreur
 - [x] FEAT-048 - Mode de build online du dashboard : routeur et client API dédiés, rapport limité aux jauges globale et par catégorie, tendances, mention auto-déclaré, sans roadmap, findings, verdicts ni réglages
 - [x] CHORE-011 - Durcir radar-online : limites de débit, clés et jetons tenus hors des logs et de Sentry, sauvegarde quotidienne de la base SQLite
-- [ ] CHORE-012 - Déployer radar-online sur le VPS derrière Traefik (`radar.marvinlerouge.dev`, HTTPS), `.env` du serveur, expéditeur Brevo vérifié, sauvegardes planifiées
+- [x] CHORE-012 - Déployer radar-online sur le VPS derrière Traefik (`radar.marvinlerouge.dev`, HTTPS) : compose de production (API et dashboard public, env_file uniquement), workflow de build GHCR et de déploiement SSH après la CI sur main, avec migrations et attente du healthcheck, modèle d'`app.env` serveur, script de sauvegarde quotidienne pour cron
 
 **Second jalon : comptes en libre-service.** Inscription par e-mail avec validation par l'admin, régénération de clé, dépublication et suppression, pages publiques d'inscription et guide utilisateur.
 
-- [ ] FEAT-038 - Envoi des e-mails : SMTP via le relais Brevo en production, Maildev en local, modèles texte pour chaque flux
+- [ ] FEAT-038 - Envoi des e-mails : SMTP via le relais Brevo en production (expéditeur Brevo vérifié, déplacé ici depuis CHORE-012), Maildev en local, modèles texte pour chaque flux
 - [ ] FEAT-039 - Demande d'inscription et confirmation de l'e-mail : endpoint de demande limité en débit avec champ piège, lien de confirmation menant à une page avec un bouton de confirmation explicite, puis notification de l'admin
 - [ ] FEAT-040 - Validation par l'admin : lien menant à une page avec des boutons accepter et refuser ; l'acceptation envoie un lien à usage unique pour afficher la clé, le refus envoie un court message
 - [ ] FEAT-041 - Affichage et régénération de la clé d'API : première clé affichée une seule fois depuis le lien reçu ; demande de clé perdue par e-mail, page de régénération qui révoque les clés précédentes
