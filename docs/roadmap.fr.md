@@ -180,6 +180,7 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] FIX-034 - Traiter un `clover.xml` Pest corrompu comme une couverture inconnue et une entrée d'avis npm/pnpm/yarn malformée comme un audit échoué, au lieu de faire planter le runner
 - [x] FIX-035 - CI bloquée par une alerte critique sur cross-spawn (GHSA-ghv9-86vm-4v8m, injection de commande sous Windows) dans les dépendances de dev du dashboard : `npm audit fix` sans `--force` passe cross-spawn en 7.1.2 et minimatch en 11.0.10, dans le lockfile uniquement
 - [x] FIX-036 - Publication refusée par Cloudflare (403, erreur 1010, affichée en 502 par radar-api) : le client de publication envoie désormais un User-Agent explicite `Engineering-Radar-publisher/<version>` au lieu de celui par défaut d'urllib
+- [x] CHORE-016 - Ignorer les fichiers `*.log`, pour qu'un log d'audit local oublié ne marque plus chaque auto-audit comme modifié
 - [x] CHORE-015 - Aligner le runtime Node du dashboard sur la 26 LTS (CI, engines, @types/node, @tsconfig/node26)
 - [x] CI-003 - Passer les dernières GitHub Actions sur leur majeure actuelle (create-pull-request 8, pnpm/action-setup 6), workflow changelog sur Node 26, groupe Dependabot actions unique
 - [x] CI-004 - Relever le seuil de couverture de 80 % à 85 % (seuils et docs)
