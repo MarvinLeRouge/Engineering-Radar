@@ -27,3 +27,44 @@ def test_create_account_fails_on_a_duplicate(database_url, monkeypatch):
 
     assert result.exit_code == 1
     assert "already" in result.output
+
+
+def test_send_test_email_sends_through_the_configured_relay(monkeypatch):
+    sent = []
+    monkeypatch.setenv("SMTP_HOST", "maildev")
+    monkeypatch.setenv("SMTP_PORT", "1025")
+    monkeypatch.setenv("MAIL_FROM", "radar@example.com")
+    monkeypatch.setattr("radar_online.cli.send_email", lambda s, to, c: sent.append((s, to, c)))
+
+    result = CliRunner().invoke(app, ["send-test-email", "ada@example.com"])
+
+    assert result.exit_code == 0
+    settings, to, content = sent[0]
+    assert (settings.host, settings.port, to) == ("maildev", 1025, "ada@example.com")
+    assert "test" in content.subject.lower()
+
+
+def test_send_test_email_reports_a_delivery_failure(monkeypatch):
+    from radar_online.email import EmailDeliveryError
+
+    monkeypatch.setenv("SMTP_HOST", "maildev")
+    monkeypatch.setenv("MAIL_FROM", "radar@example.com")
+
+    def fail(*args):
+        raise EmailDeliveryError("could not reach maildev:587")
+
+    monkeypatch.setattr("radar_online.cli.send_email", fail)
+
+    result = CliRunner().invoke(app, ["send-test-email", "ada@example.com"])
+
+    assert result.exit_code == 1
+    assert "maildev" in result.output
+
+
+def test_send_test_email_reports_missing_configuration(monkeypatch):
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+
+    result = CliRunner().invoke(app, ["send-test-email", "ada@example.com"])
+
+    assert result.exit_code == 1
+    assert "SMTP_HOST" in result.output

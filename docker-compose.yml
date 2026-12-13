@@ -59,10 +59,18 @@ services:
       - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-development}
       - RADAR_LOG_LEVEL=${RADAR_LOG_LEVEL:-info}
       - RADAR_LOG_FORMAT=${RADAR_LOG_FORMAT:-}
+      # Local mail goes to Maildev: plain SMTP on 1025, no credentials.
+      - SMTP_HOST=maildev
+      - SMTP_PORT=1025
+      - MAIL_FROM=radar-online@marvinlerouge.local
+      - RADAR_ONLINE_ADMIN_EMAIL=admin@marvinlerouge.local
     volumes:
       - radar-data:/data
+    depends_on:
+      - maildev
     networks:
       - traefik-public
+      - default
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-public"
@@ -105,6 +113,13 @@ services:
       - "traefik.http.routers.radar-online-dashboard.rule=Host(`radar-online.marvinlerouge.local`)"
       - "traefik.http.routers.radar-online-dashboard.entrypoints=web"
       - "traefik.http.services.radar-online-dashboard.loadbalancer.server.port=80"
+
+  # Catches every email radar-online sends locally; web UI on http://localhost:1081
+  # (1080 is left to GeoChallenge-Tracker's Maildev).
+  maildev:
+    image: maildev/maildev
+    ports:
+      - "127.0.0.1:1081:1080"
 
 volumes:
   radar-data:
