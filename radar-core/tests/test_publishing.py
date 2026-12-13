@@ -1,5 +1,6 @@
 import io
 import json
+from importlib.metadata import version
 from urllib.error import HTTPError, URLError
 
 import pytest
@@ -115,6 +116,16 @@ def test_publishing_posts_the_payload_and_returns_the_public_url(db_session, con
     assert request.get_header("Content-type") == "application/json"
     expected = build_publication_payload(db_session, run).model_dump(mode="json")
     assert json.loads(request.data) == expected
+
+
+def test_publishing_identifies_itself_with_an_explicit_user_agent(db_session, configured, sent):
+    # Cloudflare's Browser Integrity Check answers 403 (error 1010) to urllib's default agent.
+    publish_scoring_run(db_session, make_scoring_run(db_session))
+
+    (request,) = sent
+    assert (
+        request.get_header("User-agent") == f"Engineering-Radar-publisher/{version('radar-core')}"
+    )
 
 
 def test_a_dirty_audit_is_never_sent(db_session, configured, sent):

@@ -292,6 +292,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Run audit tools with an empty stdin (FIX-033)
 - *(audit)* Treat unparseable pest coverage and malformed audit advisories as no report (FIX-034)
 - *(dashboard)* Clear the critical cross-spawn advisory blocking ci (FIX-035)
+- *(publishing)* Send an explicit user agent so cloudflare accepts uploads (FIX-036)
 
 ### 🚜 Refactor
 
