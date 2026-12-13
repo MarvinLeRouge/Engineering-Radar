@@ -178,6 +178,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] TEST-001 - Close the per-file coverage gaps below 80% (radar-audit runners, radar-dashboard utilities and branches) with fast behavior tests
 - [x] FIX-034 - Treat a corrupt Pest `clover.xml` as unknown coverage and a malformed npm/pnpm/yarn advisory entry as a failed audit, instead of crashing the runner
 - [x] FIX-035 - CI blocked by a critical cross-spawn advisory (GHSA-ghv9-86vm-4v8m, command injection on Windows) in the dashboard's dev dependencies: `npm audit fix` without `--force` moves cross-spawn to 7.1.2 and minimatch to 11.0.10 in the lockfile only
+- [x] FIX-036 - Publishing refused by Cloudflare (403, error 1010, shown as 502 by radar-api): the publish client now sends an explicit `Engineering-Radar-publisher/<version>` User-Agent instead of urllib's default one
 - [x] CHORE-015 - Align the dashboard Node runtime on 26 LTS (CI, engines, @types/node, @tsconfig/node26)
 - [x] CI-003 - Move the last GitHub Actions to their current major (create-pull-request 8, pnpm/action-setup 6), changelog workflow on Node 26, single Dependabot actions group
 - [x] CI-004 - Raise the coverage floor from 80% to 85% (gates and docs)

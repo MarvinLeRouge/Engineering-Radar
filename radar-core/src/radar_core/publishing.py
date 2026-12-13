@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+from importlib.metadata import version
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -19,6 +20,8 @@ from radar_core.models.scoring import ScoringRun
 from radar_core.publication_builder import build_publication_payload
 
 _TIMEOUT_SECONDS = 15
+# Cloudflare's Browser Integrity Check refuses urllib's default agent (403, error 1010).
+_USER_AGENT = f"Engineering-Radar-publisher/{version('radar-core')}"
 
 
 class PublishError(RuntimeError):
@@ -58,7 +61,11 @@ def publish_scoring_run(session: Session, scoring_run: ScoringRun) -> str:
         f"{base_url}/api/reports",
         data=body,
         method="POST",
-        headers={"Content-Type": "application/json", "X-API-Key": api_key},
+        headers={
+            "Content-Type": "application/json",
+            "X-API-Key": api_key,
+            "User-Agent": _USER_AGENT,
+        },
     )
     try:
         with urlopen(request, timeout=_TIMEOUT_SECONDS) as response:  # noqa: S310
