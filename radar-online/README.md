@@ -23,8 +23,9 @@ dashboard and the deployment are the next tasks of
 - `src/radar_online/`: FastAPI app (`main.py`), configuration, database session,
   `models/` (its own tables only, never radar-core's audit data), `tokens.py`
   (random keys and tokens, stored as SHA-256 hashes), `accounts.py` and
-  `cli.py` (the `radar-online` admin command), `auth.py` (API key check) and
-  `routers/` (the API endpoints).
+  `cli.py` (the `radar-online` admin command), `auth.py` (API key check),
+  `email.py` and `email_templates.py` (SMTP sending and the plain-text email of
+  each account flow) and `routers/` (the API endpoints).
 - `alembic/`: radar-online's own migrations, on its own SQLite database.
 - `tests/`: each test runs on a throwaway, migrated SQLite file.
 
@@ -36,6 +37,12 @@ live under `/api`, since the online dashboard is served on the same host.
 - `RADAR_ONLINE_DATABASE_URL` (required): the SQLite URL, never assumed.
 - Optional, as for radar-api: `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,
   `RADAR_LOG_LEVEL`, `RADAR_LOG_FORMAT` (see [operations](../docs/operations.md)).
+- Email: `SMTP_HOST` and `MAIL_FROM` (required to send), `SMTP_PORT` (default
+  587: STARTTLS; 465: implicit TLS; any other port: plain, as Maildev on 1025),
+  `SMTP_USERNAME` and `SMTP_PASSWORD` (login skipped when empty),
+  `RADAR_ONLINE_ADMIN_EMAIL` (receives registration reviews). Locally, Docker
+  Compose points them at Maildev, whose web UI is on http://localhost:1081.
+  Check delivery with `radar-online send-test-email <address>`.
 
 ## Development
 

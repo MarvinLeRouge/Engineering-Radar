@@ -175,6 +175,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(api)* Publish the latest scoring run to radar-online (FEAT-046)
 - *(dashboard)* Preview and publish the latest report to radar-online (FEAT-047)
 - *(dashboard)* Add the public online build mode for radar-online (FEAT-048)
+- *(radar-online)* Add smtp email sending and account flow templates
 
 ### 🐛 Bug Fixes
 
@@ -495,3 +496,4 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(online)* Harden radar-online logs, sentry, uploads and backups (CHORE-011)
 - *(online)* Deploy radar-online to the VPS behind Traefik (CHORE-012)
 - *(gitignore)* Ignore local log files (CHORE-016)
+- *(deploy)* Load radar-online secrets.env in production

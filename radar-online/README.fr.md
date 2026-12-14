@@ -25,8 +25,9 @@ les prochaines tâches de la
   de base de données, `models/` (ses propres tables uniquement, jamais les
   données d'audit de radar-core), `tokens.py` (clés et jetons aléatoires,
   stockés sous forme de hachages SHA-256), `accounts.py` et `cli.py` (la
-  commande admin `radar-online`), `auth.py` (vérification de la clé d'API) et
-  `routers/` (les endpoints de l'API).
+  commande admin `radar-online`), `auth.py` (vérification de la clé d'API),
+  `email.py` et `email_templates.py` (envoi SMTP et e-mail texte de chaque flux
+  de compte) et `routers/` (les endpoints de l'API).
 - `alembic/` : les migrations propres à radar-online, sur sa propre base SQLite.
 - `tests/` : chaque test tourne sur un fichier SQLite jetable et migré.
 
@@ -40,6 +41,13 @@ même hôte.
 - Optionnelles, comme pour radar-api : `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,
   `RADAR_LOG_LEVEL`, `RADAR_LOG_FORMAT` (voir
   l'[exploitation](../docs/operations.fr.md)).
+- E-mails : `SMTP_HOST` et `MAIL_FROM` (obligatoires pour envoyer), `SMTP_PORT`
+  (587 par défaut : STARTTLS ; 465 : TLS implicite ; tout autre port : en clair,
+  comme Maildev sur 1025), `SMTP_USERNAME` et `SMTP_PASSWORD` (connexion sautée
+  s'ils sont vides), `RADAR_ONLINE_ADMIN_EMAIL` (reçoit les demandes à
+  valider). En local, Docker Compose les fait pointer vers Maildev, dont
+  l'interface web est sur http://localhost:1081. Vérifier l'envoi avec
+  `radar-online send-test-email <adresse>`.
 
 ## Développement
 

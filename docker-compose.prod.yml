@@ -12,6 +12,7 @@ services:
       - "8000"
     env_file:
       - ../shared/env/app.env
+      - ../shared/env/secrets.env
     volumes:
       - radar_online_data:/data
     # Traefik only routes to the container once this probe passes.

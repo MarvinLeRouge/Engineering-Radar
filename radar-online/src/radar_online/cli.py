@@ -1,4 +1,4 @@
-"""Admin command line for radar-online: `create-account` and `backup`."""
+"""Admin command line for radar-online: `create-account`, `backup` and `send-test-email`."""
 
 from __future__ import annotations
 
@@ -12,7 +12,9 @@ from radar_core.observability import configure_logging, init_error_tracking
 
 from radar_online.accounts import AccountCreationError, create_active_account
 from radar_online.backup import DEFAULT_KEEP, BackupError, backup_database
-from radar_online.config import get_database_url
+from radar_online.config import MissingSmtpConfigError, get_database_url, get_smtp_settings
+from radar_online.email import EmailDeliveryError, send_email
+from radar_online.email_templates import smtp_check
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -55,6 +57,19 @@ def backup(
         typer.echo(str(exc), err=True)
         raise typer.Exit(1) from exc
     typer.echo(f"Backup written to {written}")
+
+
+@app.command("send-test-email")
+def send_test_email(
+    to: Annotated[str, typer.Argument(help="Recipient of the test email")],
+) -> None:
+    """Send a test email through the configured SMTP relay."""
+    try:
+        send_email(get_smtp_settings(), to, smtp_check())
+    except (MissingSmtpConfigError, EmailDeliveryError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"Test email sent to {to}")
 
 
 def entrypoint() -> None:

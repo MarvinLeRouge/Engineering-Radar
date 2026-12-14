@@ -171,6 +171,12 @@ One-time setup:
 - On the VPS: `~/marvinlerouge.dev/radar-online/shared/env/app.env` from
   [`deploy/app.env.example`](../deploy/app.env.example), `chmod 600`. The
   containers only read it through `env_file`.
+- Email (Brevo SMTP relay): verify the `MAIL_FROM` sender in Brevo, put
+  `SMTP_USERNAME` and `SMTP_PASSWORD` (the Brevo SMTP key) in
+  `~/marvinlerouge.dev/radar-online/shared/env/secrets.env` from
+  [`deploy/secrets.env.example`](../deploy/secrets.env.example), `chmod 600`,
+  then check delivery with `docker compose -f docker-compose.prod.yml exec
+  radar-online radar-online send-test-email <address>`.
 - After the first deployment, create the admin account:
   `docker compose -f docker-compose.prod.yml exec radar-online radar-online
   create-account ...` (from the `compose/` folder), then put
