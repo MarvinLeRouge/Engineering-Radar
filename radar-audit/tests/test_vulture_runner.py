@@ -56,6 +56,45 @@ def test_ignores_typer_command_decorated_entrypoints(tmp_path):
     assert not any(f["name"] == "main" for f in findings)
 
 
+_FRAMEWORK_WIRED_MODULE = (
+    "from fastapi import APIRouter, FastAPI\n"
+    "from pydantic import BaseModel, field_validator\n\n"
+    "users_router = APIRouter()\n"
+    "app = FastAPI()\n\n\n"
+    "@users_router.get('/users')\n"
+    "def list_users():\n    return []\n\n\n"
+    "@app.exception_handler(ValueError)\n"
+    "def value_error_handler(request, exc):\n    return request, exc\n\n\n"
+    "class UserOut(BaseModel):\n"
+    "    model_config = {}\n"
+    "    name: str\n\n"
+    "    @field_validator('name')\n"
+    "    def strip_name(cls, value):\n        return value.strip()\n\n\n"
+    "def build_wrapper():\n"
+    "    def wrapper():\n        return 1\n\n"
+    "    wrapper.__signature__ = None\n"
+    "    return wrapper\n\n\n"
+    "build_wrapper()\n"
+    "print(UserOut)\n"
+)
+
+
+def test_ignores_symbols_wired_by_fastapi_or_pydantic(tmp_path):
+    repo_path = tmp_path / "repo"
+    init_git_repo(repo_path, files={"src/a.py": _FRAMEWORK_WIRED_MODULE})
+
+    result = VultureRunner().run(repo_path / "src", exclude_paths=[])
+
+    names = {f["name"] for f in result.raw_output["findings"]}
+    assert not names & {
+        "list_users",
+        "value_error_handler",
+        "strip_name",
+        "model_config",
+        "__signature__",
+    }
+
+
 def test_reports_a_file_path_relative_to_target_path(tmp_path):
     repo_path = tmp_path / "repo"
     init_git_repo(repo_path, files={"src/a.py": _DEAD_CODE_MODULE})

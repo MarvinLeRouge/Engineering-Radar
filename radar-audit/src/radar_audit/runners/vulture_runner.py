@@ -15,7 +15,29 @@ from radar_audit.runners.shared import (
 )
 from radar_audit.scope import MIGRATIONS, exclusion_glob
 
-_IGNORE_DECORATORS = "@app.command,@app.callback"
+# Symbols a framework wires by decorator or reads by name are used even if no code calls them.
+# Route patterns match the verb, not the variable name, so any router name is covered.
+_IGNORE_DECORATORS = ",".join(
+    (
+        "@app.command",
+        "@app.callback",
+        "@*.get",
+        "@*.post",
+        "@*.put",
+        "@*.patch",
+        "@*.delete",
+        "@*.api_route",
+        "@*.websocket",
+        "@*.exception_handler",
+        "@*.middleware",
+        "@*.on_event",
+        "@model_validator",
+        "@field_validator",
+        "@validator",
+        "@root_validator",
+    )
+)
+_IGNORE_NAMES = "model_config,__*__"
 _LINE_PATTERN = re.compile(
     r"^(?P<file>.+):(?P<line>\d+): unused (?P<kind>\S+) '(?P<name>[^']+)' "
     r"\((?P<confidence>\d+)% confidence\)$"
@@ -47,6 +69,8 @@ class VultureRunner:
             str(target_path),
             "--ignore-decorators",
             _IGNORE_DECORATORS,
+            "--ignore-names",
+            _IGNORE_NAMES,
             "--exclude",
             ",".join(patterns),
         ]
