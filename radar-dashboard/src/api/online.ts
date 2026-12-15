@@ -111,3 +111,23 @@ export function requestRegistration(registration: RegistrationRequest): Promise<
 export function confirmRegistration(token: string): Promise<Detail> {
   return postJson<Detail>('/registrations/confirm', { token })
 }
+
+export interface ReviewRequest {
+  display_name: string
+  email: string
+  slug: string
+  message: string | null
+  created_at: string
+}
+
+export type ReviewDecision = 'accept' | 'refuse'
+
+/** Show the registration a review link is about; the link stays usable. */
+export function lookupReview(token: string): Promise<ReviewRequest> {
+  return postJson<ReviewRequest>('/reviews/lookup', { token })
+}
+
+/** Accept or refuse the registration; the review link then stops working. */
+export function decideReview(token: string, decision: ReviewDecision): Promise<Detail> {
+  return postJson<Detail>('/reviews/decision', { token, decision })
+}

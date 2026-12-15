@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   confirmRegistration,
+  decideReview,
   getProfile,
   getPublicHistory,
   getPublicReport,
+  lookupReview,
   requestRegistration,
   toScoreHistoryPoints,
   type PublicHistoryPoint,
@@ -78,6 +80,22 @@ describe('online API client', () => {
     const [url, init] = fetchMock.mock.calls[0]!
     expect(url).toBe('/api/registrations/confirm')
     expect(JSON.parse(init?.body as string)).toEqual({ token: 'secret-token' })
+  })
+
+  it('sends the review token in the body of both review calls', async () => {
+    const fetchMock = mockFetch({})
+
+    await lookupReview('review-token')
+    await decideReview('review-token', 'refuse')
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/reviews/lookup',
+      '/api/reviews/decision',
+    ])
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init?.body as string))).toEqual([
+      { token: 'review-token' },
+      { token: 'review-token', decision: 'refuse' },
+    ])
   })
 })
 

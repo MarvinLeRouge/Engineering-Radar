@@ -137,9 +137,15 @@ concurrent requests can never both use a token. Email links are built on
    emails the admin (`RADAR_ONLINE_ADMIN_EMAIL`) the request details with a
    `REVIEW_REQUEST` link. Any unknown, expired, used or misdirected token gets
    one generic 400.
-3. The admin link opens `/review?token=...`, showing the request and two
-   buttons. **Accept**: user `ACTIVE`, a `REVEAL_KEY` link is emailed to the
-   user. **Refuse**: user `REJECTED`, a short refusal email is sent.
+3. The admin link opens `/review?token=...`, showing the request (looked up
+   with `POST /api/reviews/lookup`, which leaves the token usable) and two
+   buttons posting to `POST /api/reviews/decision`, which consumes it. The
+   token travels in request bodies only, never in an API path, so the Traefik
+   access logs never record it. The user must still be `PENDING_APPROVAL`.
+   **Accept**: user `ACTIVE` with `approved_at`, a `REVEAL_KEY` link is emailed
+   to the user (no key is created yet, the reveal page does it). **Refuse**:
+   user `REJECTED`, a short refusal email is sent. A failed send rolls the
+   decision back (503) and the link stays usable.
 4. `/reveal-key?token=...` shows a "Show my API key" button; the POST creates
    the key and displays it once, with copy instructions for the local `.env`.
 
@@ -175,8 +181,8 @@ reports), `DELETE /api/repositories/{slug}/reports/{commit_sha}`,
 |---|---|---|
 | `POST /api/registrations` | none, rate limited | registration request |
 | `POST /api/registrations/confirm` | token | email confirmed |
-| `GET /api/reviews/{token}` | token | request details for the admin page |
-| `POST /api/reviews/{token}` | token | accept or refuse |
+| `POST /api/reviews/lookup` | token in body | request details for the admin page |
+| `POST /api/reviews/decision` | token in body | accept or refuse |
 | `POST /api/keys/reveal` | token | create and return the first key |
 | `POST /api/keys/lost` | none, rate limited | email a regeneration link |
 | `POST /api/keys/regenerate` | token | revoke old keys, return a new one |

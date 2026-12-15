@@ -4,7 +4,7 @@ from fastapi import APIRouter, FastAPI
 from radar_core.observability import configure_logging, init_error_tracking
 from radar_core.request_logging import log_requests
 
-from radar_online.routers import public, registrations, reports
+from radar_online.routers import public, registrations, reports, reviews
 
 configure_logging()
 init_error_tracking()
@@ -30,4 +30,5 @@ def health() -> dict[str, str]:
 api.include_router(reports.router)
 api.include_router(public.router)
 api.include_router(registrations.router)
+api.include_router(reviews.router)
 app.include_router(api)

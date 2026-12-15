@@ -162,7 +162,7 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 
 - [x] FEAT-038 - Envoi des e-mails : SMTP via le relais Brevo en production (expéditeur Brevo vérifié, déplacé ici depuis CHORE-012), Maildev en local, modèles texte pour chaque flux
 - [x] FEAT-039 - Demande d'inscription et confirmation de l'e-mail : endpoint de demande limité en débit avec champ piège, lien de confirmation menant à une page avec un bouton de confirmation explicite, puis notification de l'admin
-- [ ] FEAT-040 - Validation par l'admin : lien menant à une page avec des boutons accepter et refuser ; l'acceptation envoie un lien à usage unique pour afficher la clé, le refus envoie un court message
+- [x] FEAT-040 - Validation par l'admin : lien menant à une page avec des boutons accepter et refuser ; l'acceptation envoie un lien à usage unique pour afficher la clé, le refus envoie un court message
 - [ ] FEAT-041 - Affichage et régénération de la clé d'API : première clé affichée une seule fois depuis le lien reçu ; demande de clé perdue par e-mail, page de régénération qui révoque les clés précédentes
 - [ ] FEAT-044 - Dépublication et suppression de compte : supprimer un dépôt, un rapport ou tout le compte avec la clé d'API
 - [ ] FEAT-049 - Pages publiques online : profil, formulaire d'inscription, confirmation de l'e-mail, validation par l'admin, affichage de la clé et clé perdue

@@ -92,6 +92,15 @@ URL) marks the user `PENDING_APPROVAL` and emails `RADAR_ONLINE_ADMIN_EMAIL` the
 request with a review link (`/review?token=...`, 7 days). Any unknown, expired,
 already used or misdirected token gets the same 400.
 
+`POST /api/reviews/lookup` with `{"token": ...}` (the review link's token)
+returns the request (display name, email, slug, message, date) and leaves the
+link usable. `POST /api/reviews/decision` with `{"token": ..., "decision":
+"accept" | "refuse"}` uses it once: accept makes the user `ACTIVE` and emails
+them a key reveal link (`/reveal-key?token=...`, 24 hours; the key itself is
+created by that page, FEAT-041), refuse makes them `REJECTED` and emails a
+short notice. Both answer the same 400 for any bad token or a user no longer
+waiting for review, and 503 (decision rolled back) when the email fails.
+
 The `/register` page must not be announced before key reveal (FEAT-041)
 ships: until then an accepted user cannot get their key.
 

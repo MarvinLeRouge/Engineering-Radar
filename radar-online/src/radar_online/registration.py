@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from radar_core.db import persisted_id
 from sqlalchemy import CursorResult, update
@@ -34,6 +35,25 @@ def issue_token(session: Session, user: User, purpose: ActionTokenPurpose, ttl: 
     return token
 
 
+def _usable(token_hash: str, purpose: ActionTokenPurpose, now: datetime) -> list[Any]:
+    return [
+        col(ActionToken.token_hash) == token_hash,
+        col(ActionToken.purpose) == purpose,
+        col(ActionToken.used_at).is_(None),
+        col(ActionToken.expires_at) > now,
+    ]
+
+
+def find_token_user(session: Session, token: str, purpose: ActionTokenPurpose) -> User | None:
+    """Return the user of a usable token without consuming it (pages showing what the
+    token's action is about), or None."""
+    return session.exec(
+        select(User)
+        .join(ActionToken)
+        .where(*_usable(hash_secret(token), purpose, datetime.now(UTC)))
+    ).first()
+
+
 def consume_token(session: Session, token: str, purpose: ActionTokenPurpose) -> User | None:
     """Mark the token used and return its user, or None if it is unknown, of another
     purpose, expired or already used.
@@ -44,14 +64,7 @@ def consume_token(session: Session, token: str, purpose: ActionTokenPurpose) -> 
     now = datetime.now(UTC)
     token_hash = hash_secret(token)
     result = session.exec(
-        update(ActionToken)
-        .where(
-            col(ActionToken.token_hash) == token_hash,
-            col(ActionToken.purpose) == purpose,
-            col(ActionToken.used_at).is_(None),
-            col(ActionToken.expires_at) > now,
-        )
-        .values(used_at=now)
+        update(ActionToken).where(*_usable(token_hash, purpose, now)).values(used_at=now)
     )
     if not isinstance(result, CursorResult) or result.rowcount != 1:
         return None

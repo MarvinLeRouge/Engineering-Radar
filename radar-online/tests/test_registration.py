@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from radar_core.db import get_engine
 from radar_online.models import ActionToken, ActionTokenPurpose, User
-from radar_online.registration import consume_token, issue_token
+from radar_online.registration import consume_token, find_token_user, issue_token
 from radar_online.tokens import hash_secret
 from sqlmodel import Session, select
 
@@ -73,3 +73,20 @@ def test_consume_token_is_atomic_against_a_stale_read(session, database_url):
 
         assert consume_token(late, token, CONFIRM) is None
     engine.dispose()
+
+
+def test_find_token_user_reads_without_consuming(session):
+    user = _user(session)
+    token = issue_token(session, user, CONFIRM, timedelta(hours=1))
+
+    assert find_token_user(session, token, CONFIRM) == user
+    assert find_token_user(session, token, ActionTokenPurpose.REVIEW_REQUEST) is None
+    assert consume_token(session, token, CONFIRM) == user
+    assert find_token_user(session, token, CONFIRM) is None
+
+
+def test_find_token_user_refuses_an_expired_token(session):
+    user = _user(session)
+    token = issue_token(session, user, CONFIRM, timedelta(seconds=-1))
+
+    assert find_token_user(session, token, CONFIRM) is None
