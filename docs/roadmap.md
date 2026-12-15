@@ -134,6 +134,11 @@ Not yet decomposed into tasks; task IDs assigned when planning starts for this s
 - [x] FEAT-051 - Show the global score of the displayed scoring run as a larger badge next to the repository name in the report (`global_score` added to the report endpoint)
 - [x] FEAT-052 - Error tracking recognizes Laravel and Vite: a quoted PHP key (`'dsn' => env(...)`), a DSN read into a variable such as `sentryDsn`, and the `env()` and `import.meta.env` markers now score 10.0 (Summit-Stats scored 5.0)
 - [x] FEAT-053 - Structured logging recognizes PHP: a Monolog `JsonFormatter` or `LogstashFormatter` in a `logging.php` config, or set as a `LOG_*FORMATTER` value in a `*.env.example` template, scores 10.0 (`vendor/` ignored; Summit-Stats scored 4.0)
+- [x] DOCS-016 - Plan the rework of criterion 3.2 (Integration tests) after an analysis of GeoChallenge-Tracker and Engineering-Radar: the repo-wide name-based ratio missed real-dependency tests and was diluted by frontend tests
+- [ ] FIX-037 - Integration tests (3.2): stop the false positive (a `@pytest.mark.integration` string in a file counted as a marker) and the dilution of the ratio by frontend, e2e and smoke test files: e2e and smoke left out, ratio computed over backend subprojects only
+- [ ] FEAT-054 - Integration tests (3.2): classify a test file as integration from the real dependency it reaches (a real database, an HTTP client on the app without mocked services, Laravel `RefreshDatabase` and HTTP tests), not only from its name or folder; the signal that classified each file is kept for findings
+- [ ] FEAT-055 - Integration tests (3.2): score the share of each API's route groups reached by at least one integration test, with a finding listing the groups no integration test reaches (FastAPI, NestJS, Fastify, Laravel); presence of real-dependency tests for subprojects without an API; quality framework rule 3.2 updated
+- [ ] FEAT-056 - Integration tests (3.2): check that the integration tests found are run by a CI job and not silently skipped
 - [ ] Detect roadmap <-> code divergence
 - [ ] Track system self-metrics (score stability, false-positive rate, reproducibility)
 
