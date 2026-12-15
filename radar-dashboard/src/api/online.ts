@@ -80,3 +80,34 @@ export function toScoreHistoryPoints(history: PublicHistoryPoint[]): ScoreHistor
     risk_index: 0,
   }))
 }
+
+export interface RegistrationRequest {
+  email: string
+  display_name: string
+  slug: string
+  message: string | null
+  /** Honeypot: hidden from people, so only a bot fills it. */
+  website: string
+}
+
+export interface Detail {
+  detail: string
+}
+
+function postJson<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+/** Ask for an account; the answer is the same whether or not the address is already known. */
+export function requestRegistration(registration: RegistrationRequest): Promise<Detail> {
+  return postJson<Detail>('/registrations', registration)
+}
+
+/** Confirm an email address with the token of the emailed link (sent in the body, never the URL). */
+export function confirmRegistration(token: string): Promise<Detail> {
+  return postJson<Detail>('/registrations/confirm', { token })
+}

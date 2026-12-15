@@ -27,7 +27,8 @@ les prochaines tâches de la
   stockés sous forme de hachages SHA-256), `accounts.py` et `cli.py` (la
   commande admin `radar-online`), `auth.py` (vérification de la clé d'API),
   `email.py` et `email_templates.py` (envoi SMTP et e-mail texte de chaque flux
-  de compte) et `routers/` (les endpoints de l'API).
+  de compte), `registration.py` (émission et consommation des jetons à usage
+  unique) et `routers/` (les endpoints de l'API).
 - `alembic/` : les migrations propres à radar-online, sur sa propre base SQLite.
 - `tests/` : chaque test tourne sur un fichier SQLite jetable et migré.
 
@@ -45,7 +46,8 @@ même hôte.
   (587 par défaut : STARTTLS ; 465 : TLS implicite ; tout autre port : en clair,
   comme Maildev sur 1025), `SMTP_USERNAME` et `SMTP_PASSWORD` (connexion sautée
   s'ils sont vides), `RADAR_ONLINE_ADMIN_EMAIL` (reçoit les demandes à
-  valider). En local, Docker Compose les fait pointer vers Maildev, dont
+  valider), `RADAR_ONLINE_PUBLIC_URL` (base des liens envoyés par e-mail, par
+  exemple `https://radar.marvinlerouge.dev`). En local, Docker Compose les fait pointer vers Maildev, dont
   l'interface web est sur http://localhost:1081. Vérifier l'envoi avec
   `radar-online send-test-email <adresse>`.
 
@@ -74,6 +76,32 @@ La clé est affichée une seule fois et seul son hachage est stocké : la
 transmettre à son propriétaire sans la conserver ailleurs. Le slug est l'espace
 de noms public (1 à 64 lettres minuscules, chiffres ou tirets) ; l'email et le
 slug doivent être libres.
+
+## Inscription
+
+`POST /api/registrations` avec `email`, `display_name`, `slug`, un `message`
+optionnel (une ligne, 1000 caractères au plus) et `website`, un pot de miel que
+le formulaire cache. La réponse est 202 « Check your email » dès que la demande
+est acceptée, et aussi quand le pot de miel est rempli, que l'adresse est déjà
+utilisée ou qu'un e-mail de confirmation est parti vers cette adresse dans
+l'heure : rien n'est alors stocké ni envoyé, l'endpoint ne dit donc jamais si
+une adresse a un compte. Un slug déjà pris reçoit une 409 (les slugs sont
+publics de toute façon), des informations invalides une 422, plus de 5
+demandes par heure depuis une même IP une 429 avec `Retry-After`.
+L'utilisateur est créé en `PENDING_EMAIL` et reçoit un lien de confirmation
+(`/confirm-email?token=...`, 48 heures) ; si l'e-mail ne peut pas partir, rien
+n'est stocké et la réponse est une 503. Une demande non confirmée dont le lien
+a expiré peut être refaite ; une demande refusée, non.
+
+`POST /api/registrations/confirm` avec `{"token": ...}` (dans le corps, jamais
+dans l'URL) passe l'utilisateur en `PENDING_APPROVAL` et envoie à
+`RADAR_ONLINE_ADMIN_EMAIL` la demande avec un lien de validation
+(`/review?token=...`, 7 jours). Tout jeton inconnu, expiré, déjà utilisé ou
+d'un autre usage reçoit la même 400.
+
+La page `/register` ne doit pas être annoncée avant la livraison de
+l'affichage de la clé (FEAT-041) : d'ici là, un utilisateur accepté ne peut
+pas obtenir sa clé.
 
 ## Envoyer un rapport
 

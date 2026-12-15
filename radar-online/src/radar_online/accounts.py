@@ -12,6 +12,8 @@ from radar_online.models import ApiKey, User, UserStatus
 from radar_online.tokens import generate_secret, hash_secret
 
 _SLUG_PATTERN = re.compile(r"[a-z0-9-]{1,64}")
+# One bare address, no quoting or separators (`,;<>"()` could reach other recipients).
+_EMAIL_PATTERN = re.compile(r"[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+")
 _MAX_EMAIL_LENGTH = 254
 _MAX_DISPLAY_NAME_LENGTH = 100
 _KEY_PREFIX_LENGTH = 8
@@ -32,7 +34,7 @@ def create_active_account(session: Session, *, email: str, display_name: str, sl
     """
     email = email.strip().lower()
     display_name = display_name.strip()
-    _validate(email, display_name, slug)
+    validate_details(email, display_name, slug)
     if session.exec(select(User).where(User.email == email)).first() is not None:
         raise AccountCreationError(f"An account already uses the email {email!r}")
     if session.exec(select(User).where(User.slug == slug)).first() is not None:
@@ -59,8 +61,9 @@ def create_active_account(session: Session, *, email: str, display_name: str, sl
     return key
 
 
-def _validate(email: str, display_name: str, slug: str) -> None:
-    if "@" not in email or len(email) > _MAX_EMAIL_LENGTH:
+def validate_details(email: str, display_name: str, slug: str) -> None:
+    """Check a normalized email, display name and slug, raising AccountCreationError."""
+    if not _EMAIL_PATTERN.fullmatch(email) or len(email) > _MAX_EMAIL_LENGTH:
         raise AccountCreationError(f"Invalid email {email!r}")
     if (
         not display_name

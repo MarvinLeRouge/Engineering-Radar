@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  confirmRegistration,
   getProfile,
   getPublicHistory,
   getPublicReport,
+  requestRegistration,
   toScoreHistoryPoints,
   type PublicHistoryPoint,
 } from '../online'
@@ -47,6 +49,35 @@ describe('online API client', () => {
     await getProfile('a/b')
 
     expect(fetchMock.mock.calls[0]![0]).toBe('/api/users/a%2Fb')
+  })
+
+  it('posts a registration request as JSON', async () => {
+    const fetchMock = mockFetch({ detail: 'Check your email.' }, 202)
+    const registration = {
+      email: 'ada@example.com',
+      display_name: 'Ada',
+      slug: 'ada',
+      message: null,
+      website: '',
+    }
+
+    expect(await requestRegistration(registration)).toEqual({ detail: 'Check your email.' })
+
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(url).toBe('/api/registrations')
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(JSON.parse(init?.body as string)).toEqual(registration)
+  })
+
+  it('sends the confirmation token in the body, never in the URL', async () => {
+    const fetchMock = mockFetch({ detail: 'Confirmed.' })
+
+    await confirmRegistration('secret-token')
+
+    const [url, init] = fetchMock.mock.calls[0]!
+    expect(url).toBe('/api/registrations/confirm')
+    expect(JSON.parse(init?.body as string)).toEqual({ token: 'secret-token' })
   })
 })
 

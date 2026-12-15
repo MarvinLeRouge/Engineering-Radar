@@ -176,6 +176,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(dashboard)* Preview and publish the latest report to radar-online (FEAT-047)
 - *(dashboard)* Add the public online build mode for radar-online (FEAT-048)
 - *(radar-online)* Add smtp email sending and account flow templates
+- *(radar-online)* Add registration request and email confirmation
 
 ### 🐛 Bug Fixes
 
@@ -294,6 +295,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Treat unparseable pest coverage and malformed audit advisories as no report (FIX-034)
 - *(dashboard)* Clear the critical cross-spawn advisory blocking ci (FIX-035)
 - *(publishing)* Send an explicit user agent so cloudflare accepts uploads (FIX-036)
+- *(radar-online)* Harden registration client ip, limiter memory, slugs and emails
 
 ### 🚜 Refactor
 

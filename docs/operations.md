@@ -177,6 +177,25 @@ One-time setup:
   [`deploy/secrets.env.example`](../deploy/secrets.env.example), `chmod 600`,
   then check delivery with `docker compose -f docker-compose.prod.yml exec
   radar-online radar-online send-test-email <address>`.
+- Registration (FEAT-039): set `RADAR_ONLINE_ADMIN_EMAIL` (receives the
+  review requests) and `RADAR_ONLINE_PUBLIC_URL=https://radar.marvinlerouge.dev`
+  (base of the emailed links) in `app.env`; without them, registration answers
+  503 and stores nothing.
+- Client IP for the registration limit: set `FORWARDED_ALLOW_IPS` in `app.env`
+  to the `traefik-public` subnet, read on the VPS with
+  `docker network inspect traefik-public --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'`
+  (the network is external, so its subnet is not in this repository). uvicorn
+  (0.54, `ProxyHeadersMiddleware`) only reads `X-Forwarded-For` from a peer in
+  that list, then walks the header from the right and keeps the first address
+  that is not trusted: the hop Traefik appended, never a value the client wrote
+  at the left. Never use `*`: uvicorn then takes the leftmost entry, which the
+  client controls. Unset, uvicorn trusts only `127.0.0.1,::1`, so it ignores
+  the header and every visitor shares Traefik's IP and one quota of 5
+  registrations per hour: spoofing is impossible, but registration is easy to
+  block for everyone. If a CDN (Cloudflare) ever sits in front of Traefik, add
+  its ranges to both Traefik's `forwardedHeaders.trustedIPs` and
+  `FORWARDED_ALLOW_IPS`; otherwise every visitor shares the CDN's edge IPs.
+  Do not announce `/register` before the key reveal page (FEAT-041) ships.
 - After the first deployment, create the admin account:
   `docker compose -f docker-compose.prod.yml exec radar-online radar-online
   create-account ...` (from the `compose/` folder), then put

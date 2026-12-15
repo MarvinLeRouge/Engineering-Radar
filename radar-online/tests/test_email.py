@@ -2,6 +2,7 @@ import smtplib
 import ssl
 
 import pytest
+from conftest import FakeSmtp
 from radar_online.config import (
     MissingSmtpConfigError,
     SmtpSettings,
@@ -25,46 +26,6 @@ _SMTP_ENV = {
     "SMTP_PASSWORD": "secret",
     "MAIL_FROM": "radar@example.com",
 }
-
-
-class FakeSmtp:
-    """Records what send_email does with the SMTP connection."""
-
-    instances: list[FakeSmtp] = []
-
-    def __init__(
-        self, host: str, port: int, timeout: float, context: ssl.SSLContext | None = None
-    ) -> None:
-        self.host, self.port, self.timeout = host, port, timeout
-        self.contexts = [context] if context else []
-        self.calls: list[str] = []
-        self.sent: list = []
-        FakeSmtp.instances.append(self)
-
-    def __enter__(self) -> FakeSmtp:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.calls.append("quit")
-
-    def starttls(self, context: ssl.SSLContext) -> None:
-        self.contexts.append(context)
-        self.calls.append("starttls")
-
-    def login(self, username: str, password: str) -> None:
-        self.calls.append(f"login:{username}")
-
-    def send_message(self, message, to_addrs: list[str]) -> None:
-        assert to_addrs == [message["To"]]
-        self.sent.append(message)
-
-
-@pytest.fixture
-def fake_smtp(monkeypatch: pytest.MonkeyPatch) -> type[FakeSmtp]:
-    FakeSmtp.instances = []
-    monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
-    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSmtp)
-    return FakeSmtp
 
 
 def _settings(port: int = 587, username: str = "user") -> SmtpSettings:

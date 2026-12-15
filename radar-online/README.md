@@ -25,7 +25,8 @@ dashboard and the deployment are the next tasks of
   (random keys and tokens, stored as SHA-256 hashes), `accounts.py` and
   `cli.py` (the `radar-online` admin command), `auth.py` (API key check),
   `email.py` and `email_templates.py` (SMTP sending and the plain-text email of
-  each account flow) and `routers/` (the API endpoints).
+  each account flow), `registration.py` (issuing and consuming single-use
+  tokens) and `routers/` (the API endpoints).
 - `alembic/`: radar-online's own migrations, on its own SQLite database.
 - `tests/`: each test runs on a throwaway, migrated SQLite file.
 
@@ -40,7 +41,9 @@ live under `/api`, since the online dashboard is served on the same host.
 - Email: `SMTP_HOST` and `MAIL_FROM` (required to send), `SMTP_PORT` (default
   587: STARTTLS; 465: implicit TLS; any other port: plain, as Maildev on 1025),
   `SMTP_USERNAME` and `SMTP_PASSWORD` (login skipped when empty),
-  `RADAR_ONLINE_ADMIN_EMAIL` (receives registration reviews). Locally, Docker
+  `RADAR_ONLINE_ADMIN_EMAIL` (receives registration reviews),
+  `RADAR_ONLINE_PUBLIC_URL` (base of the links in emails, e.g.
+  `https://radar.marvinlerouge.dev`). Locally, Docker
   Compose points them at Maildev, whose web UI is on http://localhost:1081.
   Check delivery with `radar-online send-test-email <address>`.
 
@@ -68,6 +71,29 @@ In Docker: `docker compose exec radar-online radar-online create-account ...`.
 The key is printed once and only its hash is stored: hand it to its owner and
 do not keep it elsewhere. The slug is the public namespace (1 to 64 lowercase
 letters, digits or hyphens); email and slug must be unused.
+
+## Registration
+
+`POST /api/registrations` with `email`, `display_name`, `slug`, an optional
+`message` (one line, at most 1000 characters) and `website`, a honeypot the
+form hides. The answer is 202 "Check your email" whenever the request is
+accepted, and also when the honeypot is filled, the email address is already
+used or a confirmation email went to that address in the last hour: then
+nothing is stored or sent, so the endpoint never tells whether an address has
+an account. A taken slug gets a 409 (slugs are public anyway), invalid details
+a 422, more than 5 requests per hour from one IP a 429 with `Retry-After`. The
+user is created `PENDING_EMAIL` and emailed a confirmation link
+(`/confirm-email?token=...`, 48 hours); if the email cannot be sent, nothing is
+stored and the answer is a 503. An unconfirmed request whose link expired can
+be made again; a refused one cannot.
+
+`POST /api/registrations/confirm` with `{"token": ...}` (in the body, never the
+URL) marks the user `PENDING_APPROVAL` and emails `RADAR_ONLINE_ADMIN_EMAIL` the
+request with a review link (`/review?token=...`, 7 days). Any unknown, expired,
+already used or misdirected token gets the same 400.
+
+The `/register` page must not be announced before key reveal (FEAT-041)
+ships: until then an accepted user cannot get their key.
 
 ## Upload a report
 
