@@ -177,6 +177,15 @@ One-time setup:
   [`deploy/secrets.env.example`](../deploy/secrets.env.example), `chmod 600`,
   then check delivery with `docker compose -f docker-compose.prod.yml exec
   radar-online radar-online send-test-email <address>`.
+- Registration (FEAT-039): set `RADAR_ONLINE_ADMIN_EMAIL` (receives the
+  review requests) and `RADAR_ONLINE_PUBLIC_URL=https://radar.marvinlerouge.dev`
+  (base of the emailed links) in `app.env`; without them, registration answers
+  503 and stores nothing. The per-IP registration limit reads the client IP
+  from Traefik's `X-Forwarded-For` (uvicorn runs with `--forwarded-allow-ips
+  '*'`, safe because the container is only reachable from Traefik). If a CDN
+  or another proxy ever sits in front of Traefik, configure Traefik's
+  `forwardedHeaders.trustedIPs` for it, or every visitor shares the proxy's IP.
+  Do not announce `/register` before the key reveal page (FEAT-041) ships.
 - After the first deployment, create the admin account:
   `docker compose -f docker-compose.prod.yml exec radar-online radar-online
   create-account ...` (from the `compose/` folder), then put

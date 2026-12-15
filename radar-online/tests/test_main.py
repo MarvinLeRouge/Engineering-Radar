@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 from radar_online.main import app
 
@@ -11,3 +13,10 @@ def test_health_answers_under_the_api_prefix() -> None:
 
 def test_openapi_docs_are_served_under_the_api_prefix() -> None:
     assert TestClient(app).get("/api/openapi.json").status_code == 200
+
+
+def test_the_container_trusts_the_forwarded_client_ip() -> None:
+    # Rate limits key on the client IP: behind Traefik, uvicorn must read X-Forwarded-For.
+    dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
+
+    assert "--forwarded-allow-ips" in dockerfile.splitlines()[-1]

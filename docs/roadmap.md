@@ -160,7 +160,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 **Second milestone: self-service accounts.** Email registration with admin approval, key regeneration, unpublishing and deletion, the public registration pages and the user guide.
 
 - [x] FEAT-038 - Email sending: SMTP through the Brevo relay in production (Brevo sender verified, moved here from CHORE-012), Maildev locally, text templates for every flow
-- [ ] FEAT-039 - Registration request and email confirmation: rate-limited request endpoint with honeypot, confirmation link leading to a page with an explicit confirm button, then admin notification
+- [x] FEAT-039 - Registration request and email confirmation: rate-limited request endpoint with honeypot, confirmation link leading to a page with an explicit confirm button, then admin notification
 - [ ] FEAT-040 - Admin review: review link leading to a page with accept and refuse buttons; acceptance emails a one-time key reveal link, refusal emails a short notice
 - [ ] FEAT-041 - API key reveal and regeneration: first key shown once from the reveal link; lost-key request by email, regeneration page that revokes previous keys
 - [ ] FEAT-044 - Unpublishing and account deletion: delete a repository, a report, or the whole account with the API key

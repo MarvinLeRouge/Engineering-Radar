@@ -3,7 +3,13 @@ import { onlineRoutes } from '../online'
 
 describe('online routes', () => {
   it('only expose the public pages', () => {
-    expect(onlineRoutes.map((route) => route.path)).toEqual(['/', '/u/:user', '/u/:user/:repo'])
+    expect(onlineRoutes.map((route) => route.path)).toEqual([
+      '/',
+      '/u/:user',
+      '/u/:user/:repo',
+      '/register',
+      '/confirm-email',
+    ])
   })
 
   it('never reach a local view', () => {

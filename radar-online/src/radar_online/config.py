@@ -64,3 +64,8 @@ def get_smtp_settings() -> SmtpSettings:
 def get_admin_email() -> str:
     """Return RADAR_ONLINE_ADMIN_EMAIL, the address receiving registration reviews."""
     return _required("RADAR_ONLINE_ADMIN_EMAIL")
+
+
+def get_public_url() -> str:
+    """Return RADAR_ONLINE_PUBLIC_URL without a trailing slash, the base of emailed links."""
+    return _required("RADAR_ONLINE_PUBLIC_URL").rstrip("/")

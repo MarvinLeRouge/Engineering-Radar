@@ -109,19 +109,33 @@ database to their keys, tokens, repositories and reports. The payload contract i
 Keys and tokens: 32 random bytes, URL-safe; stored as SHA-256 hashes
 (high-entropy secrets, no need for a slow hash). Token lifetimes: email
 confirmation 48 h, admin review 7 days, key reveal and regeneration 24 h.
+`radar_online.registration` issues them (`issue_token`, the clear token
+returned once) and consumes them with one conditional `UPDATE ... SET used_at
+WHERE token_hash AND purpose AND used_at IS NULL AND expires_at > now`, so two
+concurrent requests can never both use a token. Email links are built on
+`RADAR_ONLINE_PUBLIC_URL`.
 
 ## 5. Flows
 
 ### 5.1 Registration (second milestone)
 
 1. Visitor fills `/register`: email, display name, public slug, optional
-   message. Rate limited per IP, honeypot field, slug and email uniqueness
-   checked. User created as `PENDING_EMAIL`; a `CONFIRM_EMAIL` token is
-   emailed.
+   message (flattened to one line, so it cannot fake a link in the admin's
+   email). Rate limited to 5 requests per hour per client IP (429 with
+   `Retry-After`) and to one confirmation email per hour per recipient. A
+   filled honeypot (`website`), an email already in use or a recipient over
+   its quota get the same 202 as a real request and nothing is stored or sent
+   (no account enumeration); a taken slug gets a 409, slugs being public. User
+   created as `PENDING_EMAIL`; a `CONFIRM_EMAIL` token is emailed before the
+   commit, and a failed send rolls everything back (503). A `PENDING_EMAIL`
+   user whose confirmation links all expired may register again (the row is
+   reused); a `REJECTED` one may not.
 2. The link opens `/confirm-email?token=...`; the page shows a "Confirm my
-   address" button. The POST marks the user `PENDING_APPROVAL` and emails the
-   admin (`RADAR_ONLINE_ADMIN_EMAIL`) the request details with a
-   `REVIEW_REQUEST` link.
+   address" button and never confirms on load (mail scanners open links). The
+   POST (`{"token": ...}` in the body) marks the user `PENDING_APPROVAL` and
+   emails the admin (`RADAR_ONLINE_ADMIN_EMAIL`) the request details with a
+   `REVIEW_REQUEST` link. Any unknown, expired, used or misdirected token gets
+   one generic 400.
 3. The admin link opens `/review?token=...`, showing the request and two
    buttons. **Accept**: user `ACTIVE`, a `REVEAL_KEY` link is emailed to the
    user. **Refuse**: user `REJECTED`, a short refusal email is sent.
@@ -194,7 +208,13 @@ Public reads send `Cache-Control: public, max-age=300`. The badge reads
   1000, uv pinned, as for the local services.
 - Rate limits on registration, lost key and report upload.
 - Keys and tokens never logged; Sentry events scrubbed of `X-API-Key` and
-  `token` values.
+  `token` values. Token pages read the token, then drop it from the address
+  bar with `history.replaceState`; the dashboard's `index.html` sets
+  `<meta name="referrer" content="no-referrer">`, and the API receives tokens
+  in request bodies only.
+- Client IP for the rate limits: uvicorn runs with `--forwarded-allow-ips '*'`
+  and reads Traefik's `X-Forwarded-For`; the container is only reachable from
+  Traefik, which replaces any client-sent value.
 - Daily SQLite backup (`sqlite3 .backup`) kept outside the container.
 - Personal data: email, display name, optional message; a privacy note on the
   registration page; `DELETE /api/me` removes everything.

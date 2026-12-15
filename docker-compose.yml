@@ -64,6 +64,7 @@ services:
       - SMTP_PORT=1025
       - MAIL_FROM=radar-online@marvinlerouge.local
       - RADAR_ONLINE_ADMIN_EMAIL=admin@marvinlerouge.local
+      - RADAR_ONLINE_PUBLIC_URL=http://radar-online.marvinlerouge.local
     volumes:
       - radar-data:/data
     depends_on:
