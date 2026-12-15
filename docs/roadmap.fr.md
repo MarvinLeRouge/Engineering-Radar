@@ -135,6 +135,11 @@ Pas encore décomposée en tâches ; ID de tâche attribué au démarrage de la 
 - [x] FEAT-051 - Afficher la note globale du scoring run affiché sous forme de badge plus grand à côté du nom du dépôt dans le rapport (`global_score` ajouté à l'endpoint du rapport)
 - [x] FEAT-052 - L'error tracking reconnaît Laravel et Vite : une clé PHP entre guillemets (`'dsn' => env(...)`), un DSN lu dans une variable comme `sentryDsn`, et les marqueurs `env()` et `import.meta.env` donnent désormais 10.0 (Summit-Stats était à 5.0)
 - [x] FEAT-053 - Le structured logging reconnaît PHP : un `JsonFormatter` ou `LogstashFormatter` Monolog dans une config `logging.php`, ou défini comme valeur `LOG_*FORMATTER` dans un template `*.env.example`, donne 10.0 (`vendor/` ignoré ; Summit-Stats était à 4.0)
+- [x] DOCS-016 - Planifier la refonte du critère 3.2 (Integration tests) après une analyse de GeoChallenge-Tracker et d'Engineering-Radar : le ratio global fondé sur les noms manquait les tests sur de vraies dépendances et était dilué par les tests frontend
+- [ ] FIX-037 - Tests d'intégration (3.2) : supprimer le faux positif (une chaîne `@pytest.mark.integration` dans un fichier comptée comme marqueur) et la dilution du ratio par les tests frontend, e2e et smoke : e2e et smoke écartés, ratio calculé sur les seuls sous-projets backend
+- [ ] FEAT-054 - Tests d'intégration (3.2) : classer un fichier de test comme intégration d'après la vraie dépendance qu'il atteint (une vraie base, un client HTTP sur l'application sans services mockés, `RefreshDatabase` et tests HTTP Laravel), pas seulement d'après son nom ou son dossier ; le signal qui a classé chaque fichier est gardé pour les findings
+- [ ] FEAT-055 - Tests d'intégration (3.2) : noter la part des groupes de routes de chaque API atteints par au moins un test d'intégration, avec un finding listant les groupes qu'aucun test d'intégration n'atteint (FastAPI, NestJS, Fastify, Laravel) ; présence de tests sur de vraies dépendances pour les sous-projets sans API ; règle 3.2 du quality framework mise à jour
+- [ ] FEAT-056 - Tests d'intégration (3.2) : vérifier que les tests d'intégration trouvés sont lancés par un job de CI et pas sautés en silence
 - [ ] Détecter les divergences entre roadmap et code
 - [ ] Suivre les métriques internes du système (stabilité des scores, taux de faux positifs, reproductibilité)
 
