@@ -99,6 +99,17 @@ dans l'URL) passe l'utilisateur en `PENDING_APPROVAL` et envoie à
 (`/review?token=...`, 7 jours). Tout jeton inconnu, expiré, déjà utilisé ou
 d'un autre usage reçoit la même 400.
 
+`POST /api/reviews/lookup` avec `{"token": ...}` (le jeton du lien de
+validation) renvoie la demande (nom affiché, e-mail, slug, message, date) et
+laisse le lien utilisable. `POST /api/reviews/decision` avec `{"token": ...,
+"decision": "accept" | "refuse"}` l'utilise une fois : accepter passe
+l'utilisateur en `ACTIVE` et lui envoie un lien d'affichage de la clé
+(`/reveal-key?token=...`, 24 heures ; la clé elle-même est créée par cette
+page, FEAT-041), refuser le passe en `REJECTED` et lui envoie un court
+message. Les deux répondent la même 400 pour tout mauvais jeton ou un
+utilisateur qui n'attend plus de validation, et 503 (décision annulée) quand
+l'e-mail échoue.
+
 La page `/register` ne doit pas être annoncée avant la livraison de
 l'affichage de la clé (FEAT-041) : d'ici là, un utilisateur accepté ne peut
 pas obtenir sa clé.

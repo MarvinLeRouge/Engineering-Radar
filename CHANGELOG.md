@@ -177,6 +177,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(dashboard)* Add the public online build mode for radar-online (FEAT-048)
 - *(radar-online)* Add smtp email sending and account flow templates
 - *(radar-online)* Add registration request and email confirmation
+- *(radar-online)* Add admin review of registration requests
 
 ### 🐛 Bug Fixes
 

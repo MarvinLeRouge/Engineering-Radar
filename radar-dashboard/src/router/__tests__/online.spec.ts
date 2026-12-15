@@ -9,6 +9,7 @@ describe('online routes', () => {
       '/u/:user/:repo',
       '/register',
       '/confirm-email',
+      '/review',
     ])
   })
 
