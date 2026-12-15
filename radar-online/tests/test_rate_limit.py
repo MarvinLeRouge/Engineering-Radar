@@ -48,3 +48,28 @@ def test_keys_have_separate_quotas():
     limiter.hit("ada")
 
     assert limiter.hit("bob") is None
+
+
+def test_keys_without_hits_in_the_window_are_forgotten():
+    clock = _Clock()
+    limiter = SlidingWindowLimiter(limit=1, window_seconds=60, clock=clock)
+    for index in range(100):
+        limiter.hit(f"attacker-{index}@example.com")
+
+    clock.now += 61
+    limiter.hit("ada")
+
+    assert list(limiter._hits) == ["ada"]
+
+
+def test_keys_still_in_the_window_are_kept():
+    clock = _Clock()
+    limiter = SlidingWindowLimiter(limit=1, window_seconds=60, clock=clock)
+    limiter.hit("old")
+    clock.now += 61
+    limiter.hit("recent")
+    clock.now += 30
+
+    limiter.hit("other")
+
+    assert limiter.hit("recent") is not None

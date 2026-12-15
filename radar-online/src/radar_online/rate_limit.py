@@ -24,6 +24,7 @@ class SlidingWindowLimiter:
         self._clock = clock
         self._hits: defaultdict[str, deque[float]] = defaultdict(deque)
         self._lock = Lock()
+        self._next_sweep = clock() + window_seconds
 
     def hit(self, key: str) -> int | None:
         """Record a hit for `key`, or refuse it and return the seconds until a slot frees up.
@@ -32,6 +33,8 @@ class SlidingWindowLimiter:
         """
         with self._lock:
             now = self._clock()
+            if now >= self._next_sweep:
+                self._sweep(now)
             hits = self._hits[key]
             while hits and hits[0] <= now - self._window:
                 hits.popleft()
@@ -39,6 +42,15 @@ class SlidingWindowLimiter:
                 return max(1, math.ceil(hits[0] + self._window - now))
             hits.append(now)
             return None
+
+    def _sweep(self, now: float) -> None:
+        # Keys are caller-chosen (IPs, email addresses): forget those with no hit left in
+        # the window, at most once per window, so the map stays bounded.
+        for key in [
+            key for key, hits in self._hits.items() if not hits or hits[-1] <= now - self._window
+        ]:
+            del self._hits[key]
+        self._next_sweep = now + self._window
 
     def reset(self) -> None:
         """Forget every hit (tests, or an operator clearing a mistaken lockout)."""

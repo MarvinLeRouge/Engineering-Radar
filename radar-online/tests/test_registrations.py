@@ -94,8 +94,58 @@ def test_an_email_already_used_gets_the_same_answer_and_nothing_is_sent(
     assert [user.slug for user in session.exec(select(User)).all()] == ["old"]
 
 
+def test_a_slug_held_by_an_expired_unconfirmed_request_is_released(client, session, fake_smtp):
+    squatter = User(email="squatter@example.com", display_name="Squatter", slug="ada")
+    session.add(squatter)
+    session.flush()
+    issue_token(session, squatter, ActionTokenPurpose.CONFIRM_EMAIL, timedelta(seconds=-1))
+    session.commit()
+
+    response = client.post("/api/registrations", json=_request())
+
+    assert response.status_code == 202
+    session.expire_all()
+    [user] = session.exec(select(User)).all()
+    assert (user.email, user.slug) == ("ada@example.com", "ada")
+    assert len(_sent(fake_smtp)) == 1
+
+
+def test_a_slug_held_by_a_live_unconfirmed_request_is_a_conflict(client, session):
+    holder = User(email="grace@example.com", display_name="Grace", slug="ada")
+    session.add(holder)
+    session.flush()
+    issue_token(session, holder, ActionTokenPurpose.CONFIRM_EMAIL, timedelta(hours=1))
+    session.commit()
+
+    assert client.post("/api/registrations", json=_request()).status_code == 409
+
+
+def test_a_spoofed_leftmost_forwarded_ip_does_not_escape_the_limit(database_url, monkeypatch):
+    # As deployed: uvicorn trusts only the Traefik network (FORWARDED_ALLOW_IPS) and keys
+    # the limit on the rightmost untrusted X-Forwarded-For entry, the one Traefik appended.
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    monkeypatch.setenv("RADAR_ONLINE_DATABASE_URL", database_url)
+    registrations.ip_limiter.reset()
+    proxied = TestClient(
+        ProxyHeadersMiddleware(app, trusted_hosts="172.18.0.0/16"), client=("172.18.0.2", 4000)
+    )
+    statuses = [
+        proxied.post(
+            "/api/registrations",
+            json=_request(website="bot"),
+            headers={"X-Forwarded-For": f"10.0.0.{index}, 203.0.113.9"},
+        ).status_code
+        for index in range(registrations.REGISTRATIONS_PER_HOUR + 1)
+    ]
+
+    assert statuses[-1] == 429
+
+
 def test_a_taken_slug_is_a_conflict(client, session, fake_smtp):
-    session.add(User(email="grace@example.com", display_name="Grace", slug="ada"))
+    session.add(
+        User(email="grace@example.com", display_name="Grace", slug="ada", status=UserStatus.ACTIVE)
+    )
     session.commit()
 
     response = client.post("/api/registrations", json=_request())

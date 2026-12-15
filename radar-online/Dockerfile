@@ -34,7 +34,5 @@ EXPOSE 8000
 
 # --no-access-log: the request-logging middleware writes one structured line per request,
 # by route template, so a token in a path is never logged (uvicorn's would log it).
-# --forwarded-allow-ips '*': the client IP (registration rate limit) comes from Traefik's
-# X-Forwarded-For. Safe because the container is only reachable from Traefik on
-# traefik-public, and Traefik replaces any X-Forwarded-For sent by the client.
-CMD ["uvicorn", "radar_online.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--forwarded-allow-ips", "*"]
+# Trusted proxies come from FORWARDED_ALLOW_IPS (app.env), never '*': see operations.md.
+CMD ["uvicorn", "radar_online.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

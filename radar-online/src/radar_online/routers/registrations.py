@@ -135,7 +135,11 @@ def request_registration(
         return accepted
     slug_owner = session.exec(select(User).where(User.slug == body.slug)).first()
     if slug_owner is not None and slug_owner is not user:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This slug is taken")
+        if not _replaceable(session, slug_owner):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This slug is taken")
+        # An unconfirmed request whose links expired holds its slug no longer.
+        session.delete(slug_owner)
+        session.flush()
     if recipient_limiter.hit(email) is not None:
         return accepted
 

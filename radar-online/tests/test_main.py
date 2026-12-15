@@ -15,8 +15,9 @@ def test_openapi_docs_are_served_under_the_api_prefix() -> None:
     assert TestClient(app).get("/api/openapi.json").status_code == 200
 
 
-def test_the_container_trusts_the_forwarded_client_ip() -> None:
-    # Rate limits key on the client IP: behind Traefik, uvicorn must read X-Forwarded-For.
+def test_the_container_never_trusts_every_proxy() -> None:
+    # '*' would make uvicorn take the leftmost X-Forwarded-For, which the client writes.
+    # Trusted proxies come from FORWARDED_ALLOW_IPS in app.env instead.
     dockerfile = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text()
 
-    assert "--forwarded-allow-ips" in dockerfile.splitlines()[-1]
+    assert "forwarded-allow-ips" not in dockerfile
