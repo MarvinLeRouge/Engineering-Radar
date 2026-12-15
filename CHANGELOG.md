@@ -297,6 +297,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(dashboard)* Clear the critical cross-spawn advisory blocking ci (FIX-035)
 - *(publishing)* Send an explicit user agent so cloudflare accepts uploads (FIX-036)
 - *(radar-online)* Harden registration client ip, limiter memory, slugs and emails
+- *(audit)* Read every workflow when scoring deployment automation (FIX-038)
 
 ### 🚜 Refactor
 
