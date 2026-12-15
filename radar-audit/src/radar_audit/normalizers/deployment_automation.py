@@ -20,9 +20,11 @@ from radar_audit.normalizers.shared import (
     save_criterion_score,
 )
 
-_CANDIDATE_FILENAMES = frozenset(
-    {"build-push.yml", "build-deploy.yml", "deploy.yml", "release.yml"}
-)
+# Any workflow name counts (the portfolio uses build-push-deploy.yml): the evidence is
+# the registry push itself. A workflow only counts as a deployment attempt without one
+# when it builds an image or its name says deploy, release or push.
+_WORKFLOW_SUFFIXES = frozenset({".yml", ".yaml"})
+_DEPLOY_NAME_HINTS = ("deploy", "release", "push")
 _NO_LONG_LIVED_SERVICE_NA_REASON = (
     "No production compose file found (no long-lived service to deploy)"
 )
@@ -55,10 +57,14 @@ def normalize_deployment_automation(
         session.refresh(score)
         return score
 
-    candidates = [
-        p for p in workflows_dir.iterdir() if p.is_file() and p.name in _CANDIDATE_FILENAMES
-    ]
-    if not candidates:
+    workflows = sorted(
+        p for p in workflows_dir.iterdir() if p.is_file() and p.suffix in _WORKFLOW_SUFFIXES
+    )
+    parsed = {p: _load_workflow(p) for p in workflows}
+    candidates = [p for p in workflows if _looks_like_deployment(p, parsed[p])]
+    if any(_is_wired_to_registry_push(data) for data in parsed.values()):
+        value = 10.0
+    elif not candidates:
         value = 0.0
         add_repo_level_finding(
             session,
@@ -66,12 +72,10 @@ def normalize_deployment_automation(
             criterion,
             FindingSeverity.MEDIUM,
             "No deployment workflow found in .github/workflows",
-            "Add a workflow (for example deploy.yml or build-push.yml) that builds and pushes "
+            "Add a workflow (for example build-push-deploy.yml) that builds and pushes "
             "the container image to a registry.",
             "no-deployment-workflow",
         )
-    elif any(_is_wired_to_registry_push(p) for p in candidates):
-        value = 10.0
     else:
         value = 5.0
         names = ", ".join(sorted(p.name for p in candidates))
@@ -88,23 +92,36 @@ def normalize_deployment_automation(
     return save_criterion_score(session, scoring_run, criterion, value, Confidence.MEDIUM)
 
 
-def _is_wired_to_registry_push(workflow_path: Path) -> bool:
+def _load_workflow(workflow_path: Path) -> dict[str, object] | None:
     try:
         data = yaml.safe_load(workflow_path.read_text())
-    except yaml.YAMLError:
-        return False
-    if not isinstance(data, dict):
-        return False
-    jobs = data.get("jobs")
+    except yaml.YAMLError, OSError, UnicodeDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _steps(data: dict[str, object] | None) -> list[dict[str, object]]:
+    jobs = data.get("jobs") if data else None
     if not isinstance(jobs, dict):
-        return False
-    for job in jobs.values():
-        if not isinstance(job, dict):
-            continue
-        for step in job.get("steps") or []:
-            if isinstance(step, dict) and _step_pushes_to_registry(step):
-                return True
-    return False
+        return []
+    return [
+        step
+        for job in jobs.values()
+        if isinstance(job, dict)
+        for step in job.get("steps") or []
+        if isinstance(step, dict)
+    ]
+
+
+def _looks_like_deployment(workflow_path: Path, data: dict[str, object] | None) -> bool:
+    builds_image = any(
+        str(step.get("uses", "")).startswith("docker/build-push-action") for step in _steps(data)
+    )
+    return builds_image or any(hint in workflow_path.stem.lower() for hint in _DEPLOY_NAME_HINTS)
+
+
+def _is_wired_to_registry_push(data: dict[str, object] | None) -> bool:
+    return any(_step_pushes_to_registry(step) for step in _steps(data))
 
 
 def _step_pushes_to_registry(step: dict[str, object]) -> bool:

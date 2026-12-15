@@ -186,3 +186,39 @@ def test_no_prod_compose_file_scores_na_without_a_finding(db_session, tmp_path):
     assert score.value == 0.0
     assert score.na_reason is not None
     assert no_findings(db_session, criterion)
+
+
+def test_portfolio_build_push_deploy_workflow_scores_done(db_session, tmp_path):
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "ci.yml").write_text("name: CI\non: [push]\njobs: {}\n")
+    (workflows / "build-push-deploy.yml").write_text(_WIRED_WORKFLOW)
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+
+    score = normalize_deployment_automation(db_session, scoring_run, criterion, [])
+
+    assert score.value == 10.0
+    assert no_findings(db_session, criterion)
+
+
+def test_any_workflow_name_pushing_an_image_scores_done(db_session, tmp_path):
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "ship-it.yaml").write_text(_SHELL_PUSH_WORKFLOW)
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+
+    score = normalize_deployment_automation(db_session, scoring_run, criterion, [])
+
+    assert score.value == 10.0
+
+
+def test_image_built_without_push_in_any_workflow_scores_in_progress(db_session, tmp_path):
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "ci.yml").write_text(_UNWIRED_WORKFLOW)
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+
+    score = normalize_deployment_automation(db_session, scoring_run, criterion, [])
+
+    assert score.value == 5.0
+    assert "ci.yml" in single_repo_level_finding(db_session, criterion).description
