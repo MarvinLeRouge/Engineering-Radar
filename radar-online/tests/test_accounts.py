@@ -60,7 +60,26 @@ def test_invalid_display_name_is_rejected(session, display_name):
         _create(session, display_name=display_name)
 
 
-@pytest.mark.parametrize("email", ["", "ada.example.com", "a" * 250 + "@x.io"])
+@pytest.mark.parametrize(
+    "email",
+    [
+        "",
+        "ada.example.com",
+        "a" * 250 + "@x.io",
+        "y,x@a.com",
+        "y;x@a.com",
+        "<x@a.com>",
+        '"x"@a.com',
+        "x(y)@a.com",
+        "x@a,b.com",
+        "x@localhost",
+    ],
+)
 def test_invalid_email_is_rejected(session, email):
     with pytest.raises(AccountCreationError, match="email"):
         _create(session, email=email)
+
+
+@pytest.mark.parametrize("email", ["ada.lovelace+radar@example.co.uk", "a_b-c%d@sub.example.io"])
+def test_common_email_forms_are_accepted(session, email):
+    _create(session, email=email)

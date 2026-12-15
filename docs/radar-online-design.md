@@ -129,7 +129,8 @@ concurrent requests can never both use a token. Email links are built on
    created as `PENDING_EMAIL`; a `CONFIRM_EMAIL` token is emailed before the
    commit, and a failed send rolls everything back (503). A `PENDING_EMAIL`
    user whose confirmation links all expired may register again (the row is
-   reused); a `REJECTED` one may not.
+   reused); a `REJECTED` one may not. Such an expired request also releases
+   its slug: a new request for that slug deletes it instead of answering 409.
 2. The link opens `/confirm-email?token=...`; the page shows a "Confirm my
    address" button and never confirms on load (mail scanners open links). The
    POST (`{"token": ...}` in the body) marks the user `PENDING_APPROVAL` and
@@ -218,9 +219,17 @@ Public reads send `Cache-Control: public, max-age=300`. The badge reads
   bar with `history.replaceState`; the dashboard's `index.html` sets
   `<meta name="referrer" content="no-referrer">`, and the API receives tokens
   in request bodies only.
-- Client IP for the rate limits: uvicorn runs with `--forwarded-allow-ips '*'`
-  and reads Traefik's `X-Forwarded-For`; the container is only reachable from
-  Traefik, which replaces any client-sent value.
+- Client IP for the rate limits: uvicorn trusts `X-Forwarded-For` only from
+  the proxies listed in `FORWARDED_ALLOW_IPS` (the `traefik-public` subnet) and
+  keeps the rightmost untrusted entry, so a client-written leftmost value is
+  ignored; never `*` (see operations). Limiter keys with no hit left in the
+  window are swept once per window, as recipient keys are attacker-chosen.
+- Accepted leak: a new email address answers more slowly than a known one,
+  since the confirmation email is sent before the answer (to keep the 503
+  rollback). This timing reveals whether an address is registered, with the
+  per-IP limit capping how many can be probed; slugs are public and their 409
+  reveals them anyway. Equalising it would mean sending after the commit and
+  losing the rollback.
 - Daily SQLite backup (`sqlite3 .backup`) kept outside the container.
 - Personal data: email, display name, optional message; a privacy note on the
   registration page; `DELETE /api/me` removes everything.

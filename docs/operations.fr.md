@@ -188,12 +188,24 @@ Mise en place, une seule fois :
 - Inscription (FEAT-039) : renseigner `RADAR_ONLINE_ADMIN_EMAIL` (reçoit les
   demandes à valider) et `RADAR_ONLINE_PUBLIC_URL=https://radar.marvinlerouge.dev`
   (base des liens envoyés par e-mail) dans `app.env` ; sans elles,
-  l'inscription répond 503 et ne stocke rien. La limite d'inscriptions par IP
-  lit l'IP du client dans le `X-Forwarded-For` de Traefik (uvicorn tourne avec
-  `--forwarded-allow-ips '*'`, sans risque puisque le conteneur n'est joignable
-  que par Traefik). Si un CDN ou un autre proxy se place un jour devant
-  Traefik, configurer `forwardedHeaders.trustedIPs` de Traefik pour lui, sinon
-  tous les visiteurs partagent l'IP du proxy. Ne pas annoncer `/register` avant
+  l'inscription répond 503 et ne stocke rien.
+- IP du client pour la limite d'inscriptions : renseigner `FORWARDED_ALLOW_IPS`
+  dans `app.env` avec le sous-réseau de `traefik-public`, lu sur le VPS avec
+  `docker network inspect traefik-public --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'`
+  (le réseau est externe, son sous-réseau n'est donc pas dans ce dépôt).
+  uvicorn (0.54, `ProxyHeadersMiddleware`) ne lit `X-Forwarded-For` que depuis
+  un pair de cette liste, puis parcourt l'en-tête depuis la droite et garde la
+  première adresse non approuvée : celle ajoutée par Traefik, jamais une valeur
+  écrite à gauche par le client. Ne jamais utiliser `*` : uvicorn prend alors
+  l'entrée la plus à gauche, que le client contrôle. Non renseignée, uvicorn
+  n'approuve que `127.0.0.1,::1`, ignore donc l'en-tête, et tous les visiteurs
+  partagent l'IP de Traefik et un seul quota de 5 inscriptions par heure :
+  impossible à usurper, mais l'inscription est facile à bloquer pour tous. Si
+  un CDN (Cloudflare) se place un jour devant Traefik, ajouter ses plages à la
+  fois dans `forwardedHeaders.trustedIPs` de Traefik et dans
+  `FORWARDED_ALLOW_IPS` ; sinon tous les visiteurs partagent les IP de bord du
+  CDN.
+- Ne pas annoncer `/register` avant
   la livraison de la page d'affichage de la clé (FEAT-041).
 - Après le premier déploiement, créer le compte admin :
   `docker compose -f docker-compose.prod.yml exec radar-online radar-online

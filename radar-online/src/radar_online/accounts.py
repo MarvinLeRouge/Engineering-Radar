@@ -12,8 +12,8 @@ from radar_online.models import ApiKey, User, UserStatus
 from radar_online.tokens import generate_secret, hash_secret
 
 _SLUG_PATTERN = re.compile(r"[a-z0-9-]{1,64}")
-# One bare address: no spaces, a single @, a dot in the domain.
-_EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+# One bare address, no quoting or separators (`,;<>"()` could reach other recipients).
+_EMAIL_PATTERN = re.compile(r"[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+")
 _MAX_EMAIL_LENGTH = 254
 _MAX_DISPLAY_NAME_LENGTH = 100
 _KEY_PREFIX_LENGTH = 8
