@@ -106,7 +106,7 @@ def test_critical_severity_vulnerability_scores_two(db_session):
             "image_found": True,
             "image": "app:latest",
             "vulnerabilities": [
-                {"id": "CVE-2024-2", "severity": "CRITICAL", "pkg": "libx", "fix_version": None}
+                {"id": "CVE-2024-2", "severity": "CRITICAL", "pkg": "libx", "fix_version": "1.2"}
             ],
         },
     )
@@ -142,3 +142,79 @@ def test_same_vulnerability_in_two_images_gives_one_finding_per_image(db_session
     findings = db_session.exec(select(Finding).where(Finding.criterion_id == criterion.id)).all()
     assert sorted(f.file for f in findings) == ["radar-api", "radar-audit"]
     assert len({f.fingerprint for f in findings}) == 2
+
+
+def _score_vulnerabilities(db_session, vulnerabilities):
+    audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session)
+    tool_result = _make_tool_result(
+        db_session,
+        audit,
+        {"image_found": True, "image": "app:latest", "vulnerabilities": vulnerabilities},
+    )
+    score = normalize_container_image_vulnerabilities(
+        db_session, scoring_run, criterion, [tool_result]
+    )
+    findings = db_session.exec(select(Finding).where(Finding.criterion_id == criterion.id)).all()
+    return score, findings
+
+
+def _recommendation_text(db_session, finding):
+    return db_session.exec(
+        select(Recommendation.text).where(Recommendation.finding_id == finding.id)
+    ).one()
+
+
+def test_vulnerabilities_without_an_upstream_fix_only_lower_the_score_to_eight(db_session):
+    score, findings = _score_vulnerabilities(
+        db_session,
+        [
+            {"id": "CVE-1", "severity": "CRITICAL", "pkg": "libx", "fix_version": None},
+            {"id": "CVE-2", "severity": "HIGH", "pkg": "liby", "status": "affected"},
+        ],
+    )
+
+    assert score.value == 8.0
+    assert [f.fix_available for f in findings] == [False, False]
+
+
+def test_fixable_vulnerabilities_set_the_band_even_next_to_unfixed_ones(db_session):
+    score, findings = _score_vulnerabilities(
+        db_session,
+        [
+            {"id": "CVE-1", "severity": "CRITICAL", "pkg": "libx", "fix_version": None},
+            {"id": "CVE-2", "severity": "HIGH", "pkg": "liby", "fix_version": "2.0"},
+        ],
+    )
+
+    assert score.value == 4.0
+    assert {f.description: f.fix_available for f in findings} == {
+        "CVE-1: libx": False,
+        "CVE-2: liby": True,
+    }
+
+
+def test_recommendation_names_the_fix_version_or_the_missing_fix(db_session):
+    _, findings = _score_vulnerabilities(
+        db_session,
+        [
+            {"id": "CVE-1", "severity": "HIGH", "pkg": "libx", "status": "will_not_fix"},
+            {"id": "CVE-2", "severity": "HIGH", "pkg": "liby", "fix_version": "2.0"},
+        ],
+    )
+
+    texts = {f.description: _recommendation_text(db_session, f) for f in findings}
+    assert "2.0" in texts["CVE-2: liby"]
+    assert "No upstream fix" in texts["CVE-1: libx"]
+    assert "will_not_fix" in texts["CVE-1: libx"]
+
+
+def test_dismissed_unfixed_vulnerability_no_longer_holds_the_score_at_eight(db_session):
+    _score_vulnerabilities(
+        db_session, [{"id": "CVE-1", "severity": "HIGH", "pkg": "libx", "fix_version": None}]
+    )
+
+    score = rescore_after_dismissing(
+        db_session, normalize_container_image_vulnerabilities, lambda f: True
+    )
+
+    assert score.value == 10.0

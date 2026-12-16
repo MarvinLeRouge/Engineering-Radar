@@ -78,6 +78,8 @@ export function toScoreHistoryPoints(history: PublicHistoryPoint[]): ScoreHistor
     })),
     risk: [],
     risk_index: 0,
+    // Public reports carry no vulnerability detail.
+    actionable_risk_index: null,
   }))
 }
 

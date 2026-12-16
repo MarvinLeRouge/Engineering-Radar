@@ -41,7 +41,11 @@
             :repository-id="store.report.repository_id"
           />
         </div>
-        <RiskBar :risk="store.report.risk" :risk-index="store.report.risk_index" />
+        <RiskBar
+          :risk="store.report.risk"
+          :risk-index="store.report.risk_index"
+          :actionable-risk-index="store.report.actionable_risk_index"
+        />
         <ReportSeveritySummary :categories="store.report.categories" />
         <div v-for="category in store.report.categories" :key="category.id" class="category">
           <h2 class="category__heading">

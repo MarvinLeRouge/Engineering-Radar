@@ -70,6 +70,8 @@ export interface RepositoryReport {
   /** Weighted risk of this scoring run, same rule as `ScoreHistoryPoint.risk`. */
   risk: SeverityRiskPoint[]
   risk_index: number
+  /** Risk left once findings with no available fix are set aside; null for audits scored before fix tracking. */
+  actionable_risk_index: number | null
 }
 
 export interface CategoryScorePoint {
@@ -87,6 +89,8 @@ export interface SeverityRiskPoint {
   excluded: number
   /** Part of `excluded` accepted as WONT_FIX true positives: out of the risk, still in the score. */
   wont_fix: number
+  /** Part of `count` with no fix available today: still in the risk. */
+  blocked: number
   weighted: number
 }
 
@@ -99,6 +103,8 @@ export interface ScoreHistoryPoint {
   categories: CategoryScorePoint[]
   risk: SeverityRiskPoint[]
   risk_index: number
+  /** Same as `RepositoryReport.actionable_risk_index`. */
+  actionable_risk_index: number | null
 }
 
 export interface RoadmapItemRead {

@@ -31,6 +31,7 @@ function makePoint(
     categories,
     risk: [],
     risk_index: 0,
+    actionable_risk_index: null,
   }
 }
 

@@ -98,8 +98,9 @@ def get_score_history(
                 categories=_category_scores(
                     session, scoring_run, implemented_by_version[scoring_run.methodology_version_id]
                 ),
-                risk=risk,
-                risk_index=sum(entry.weighted for entry in risk),
+                risk=risk.points,
+                risk_index=risk.risk_index,
+                actionable_risk_index=risk.actionable_risk_index,
             )
         )
     return points

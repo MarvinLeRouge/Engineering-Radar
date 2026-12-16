@@ -41,6 +41,7 @@ def test_reports_vulnerabilities_when_a_matching_local_image_exists(tmp_path):
         assert isinstance(result.raw_output["vulnerabilities"], list)
         for vuln in result.raw_output["vulnerabilities"]:
             assert vuln["severity"] in {"HIGH", "CRITICAL"}
+            assert {"fix_version", "status"} <= vuln.keys()
     finally:
         subprocess.run(["docker", "rmi", image_tag], capture_output=True)
 

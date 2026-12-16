@@ -4,7 +4,11 @@
     <h2 id="risk-history-chart-title" class="risk-history-chart__title">Weighted risk history</h2>
     <p class="risk-history-chart__caption">
       Open findings weighted by severity<template v-if="weightsLabel">: {{ weightsLabel }}</template
-      >. Resolved, won't-fix and false-positive findings are excluded.
+      >. Resolved, won't-fix and false-positive findings are excluded.<template
+        v-if="hasFixableLine"
+      >
+        Dashed line: the part fixable now.</template
+      >
     </p>
     <p v-if="points.length < 2" class="risk-history-chart__status">
       Only one audit so far -- history will appear after the next one.
@@ -94,11 +98,47 @@ function listEntryLabel(point: ScoreHistoryPoint): string {
   const counts = LAYERS.map(
     (layer) => `${entryFor(point, layer.severity)?.count ?? 0} ${layer.label.toLowerCase()}`,
   ).join(', ')
-  return `risk index ${point.risk_index} (${counts})`
+  const fixable =
+    point.actionable_risk_index === null ? '' : `, fixable now ${point.actionable_risk_index}`
+  return `risk index ${point.risk_index} (${counts})${fixable}`
 }
 
-const chartData = computed<ChartData<'line', { x: number; y: number }[]>>(() => ({
-  datasets: LAYERS.map((layer, index) => {
+const FIXABLE_LABEL = 'Fixable now'
+
+// Audits scored before fix tracking have no value: the line starts at the first one that does.
+const hasFixableLine = computed(() =>
+  props.points.some((point) => point.actionable_risk_index !== null),
+)
+
+const fixableLine = computed(() => {
+  if (!hasFixableLine.value) return []
+  return [
+    {
+      label: FIXABLE_LABEL,
+      data: props.points.map((point) => ({
+        x: new Date(point.scored_at).getTime(),
+        y: point.actionable_risk_index,
+      })),
+      // Its own stack: the y scale stacks the severity layers, this line overlays their total.
+      stack: 'fixable',
+      fill: false,
+      borderColor: cssVar('--color-ink'),
+      backgroundColor: cssVar('--color-ink'),
+      borderWidth: 2,
+      borderDash: [6, 4],
+      // Visible markers: the first tracked audit is a lone point until the next one.
+      pointRadius: 2.5,
+      pointHoverRadius: 4,
+    },
+  ]
+})
+
+const chartData = computed<ChartData<'line', { x: number; y: number | null }[]>>(() => ({
+  datasets: [...severityLayers.value, ...fixableLine.value],
+}))
+
+const severityLayers = computed(() =>
+  LAYERS.map((layer, index) => {
     const color = cssVar(layer.token)
     return {
       label: layer.label,
@@ -115,11 +155,18 @@ const chartData = computed<ChartData<'line', { x: number; y: number }[]>>(() => 
       pointHoverRadius: 4,
     }
   }),
-}))
+)
 
 function tooltipLabel(context: Pick<TooltipItem<'line'>, 'datasetIndex' | 'dataIndex'>): string {
+  const point = props.points[context.dataIndex]!
+  if (context.datasetIndex === LAYERS.length) {
+    // Audits scored before fix tracking have no value to show.
+    return point.actionable_risk_index === null
+      ? ''
+      : `${FIXABLE_LABEL}: ${point.actionable_risk_index}`
+  }
   const layer = LAYERS[context.datasetIndex]!
-  const entry = entryFor(props.points[context.dataIndex]!, layer.severity)
+  const entry = entryFor(point, layer.severity)
   const excluded = entry?.excluded ? ` (+${entry.excluded} excluded)` : ''
   return `${layer.label}: ${entry?.count ?? 0} open x ${entry?.weight ?? 0} = ${entry?.weighted ?? 0}${excluded}`
 }

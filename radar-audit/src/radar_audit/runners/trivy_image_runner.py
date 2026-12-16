@@ -96,6 +96,7 @@ class TrivyImageRunner:
                         "severity": vuln["Severity"],
                         "pkg": vuln["PkgName"],
                         "fix_version": vuln.get("FixedVersion") or None,
+                        "status": vuln.get("Status") or None,
                     }
                 )
 

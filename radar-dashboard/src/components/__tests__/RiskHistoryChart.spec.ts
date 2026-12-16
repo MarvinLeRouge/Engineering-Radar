@@ -24,11 +24,17 @@ function risk(
     count: counts[severity] ?? 0,
     excluded: severity === 'LOW' ? excluded : 0,
     wont_fix: 0,
+    blocked: 0,
     weighted: (counts[severity] ?? 0) * WEIGHTS[severity],
   }))
 }
 
-function makePoint(id: number, scoredAt: string, entries: SeverityRiskPoint[]): ScoreHistoryPoint {
+function makePoint(
+  id: number,
+  scoredAt: string,
+  entries: SeverityRiskPoint[],
+  actionableRiskIndex: number | null = null,
+): ScoreHistoryPoint {
   return {
     scoring_run_id: id,
     audit_id: id,
@@ -38,6 +44,7 @@ function makePoint(id: number, scoredAt: string, entries: SeverityRiskPoint[]): 
     categories: [],
     risk: entries,
     risk_index: entries.reduce((sum, entry) => sum + entry.weighted, 0),
+    actionable_risk_index: actionableRiskIndex,
   }
 }
 
@@ -134,5 +141,50 @@ describe('RiskHistoryChart', () => {
     )
     await buttons[1]!.trigger('click')
     expect(wrapper.emitted('select-point')).toEqual([[2]])
+  })
+
+  describe('fixable-now line', () => {
+    // An audit scored before fix tracking, then two that know which findings have a fix.
+    const tracked = [
+      makePoint(1, '2026-01-01T10:00:00Z', risk({ HIGH: 10 })),
+      makePoint(2, '2026-02-01T10:00:00Z', risk({ HIGH: 10 }), 48),
+      makePoint(3, '2026-03-01T10:00:00Z', risk({ HIGH: 8 }), 16),
+    ]
+
+    function lineOf(wrapper: ReturnType<typeof mount>) {
+      const data = wrapper.findComponent({ name: 'LineStub' }).props('data')
+      return data.datasets.find((d: { label: string }) => d.label === 'Fixable now')
+    }
+
+    it('draws a dashed, unfilled line outside the severity stack', () => {
+      const line = lineOf(mount(RiskHistoryChart, { props: { points: tracked } }))
+
+      expect(line.fill).toBe(false)
+      expect(line.borderDash).toEqual([6, 4])
+      expect(line.stack).not.toBe(undefined)
+    })
+
+    it('leaves audits scored before fix tracking out of the line', () => {
+      const line = lineOf(mount(RiskHistoryChart, { props: { points: tracked } }))
+
+      expect(line.data.map((p: { y: number | null }) => p.y)).toEqual([null, 48, 16])
+    })
+
+    it('has no line when no audit knows which findings have a fix', () => {
+      expect(lineOf(mount(RiskHistoryChart, { props: { points: twoPoints } }))).toBeUndefined()
+    })
+
+    it('names the fixable risk in the tooltip and in the audit list', () => {
+      const wrapper = mount(RiskHistoryChart, { props: { points: tracked } })
+
+      const options = wrapper.findComponent({ name: 'LineStub' }).props('options')
+      expect(options.plugins.tooltip.callbacks.label({ datasetIndex: 4, dataIndex: 1 })).toBe(
+        'Fixable now: 48',
+      )
+      expect(options.plugins.tooltip.callbacks.label({ datasetIndex: 4, dataIndex: 0 })).toBe('')
+      const buttons = wrapper.findAll('[data-testid="chart-point-list"] button')
+      expect(buttons[0]!.text()).not.toContain('fixable')
+      expect(buttons[1]!.text()).toContain('fixable now 48')
+    })
   })
 })

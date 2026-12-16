@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import CheckConstraint, Column
+from sqlalchemy import Boolean, CheckConstraint, Column
 from sqlalchemy import Enum as SAEnum
 from sqlmodel import Field, SQLModel
 
@@ -49,6 +49,11 @@ class Finding(SQLModel, table=True):
     # equal severity by how bad they are, not just when they were found;
     # optional since most criteria have no single comparable number.
     magnitude: float | None = None
+    # Whether a fix exists today (e.g. a patched package version for a CVE). Every new
+    # finding is actionable unless its normalizer knows better; NULL marks rows written
+    # before the column existed, so their fix status is unknown rather than assumed.
+    # No column default: SQLAlchemy would apply it in place of an explicit None.
+    fix_available: bool | None = Field(default=True, sa_column=Column(Boolean, nullable=True))
     estimated_effort: str | None = None
     confidence: Confidence = Field(
         sa_column=Column(

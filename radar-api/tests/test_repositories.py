@@ -321,6 +321,7 @@ def test_get_repository_report_includes_weighted_risk_of_that_run(client, db_ses
         "count": 1,
         "excluded": 0,
         "wont_fix": 0,
+        "blocked": 0,
         "weighted": 64,
     }
     assert risk["HIGH"]["count"] == 0
@@ -328,9 +329,24 @@ def test_get_repository_report_includes_weighted_risk_of_that_run(client, db_ses
     assert risk["HIGH"]["wont_fix"] == 1
     assert risk["LOW"]["weighted"] == 2
     assert body["risk_index"] == 66
+    assert body["actionable_risk_index"] == 66
 
     historical = client.get(f"/repositories/{repo.id}/report?scoring_run_id={older.id}").json()
     assert historical["risk_index"] == 64
+
+
+def test_get_repository_report_gives_the_risk_actionable_now(client, db_session):
+    repo = _make_repository(db_session, "repo-actionable-risk")
+    run = _make_scoring_run(db_session, repo, global_score=6.0)
+    _, criterion = _seed_category_and_criterion(db_session, run.methodology_version_id)
+    _add_report_finding(db_session, run, criterion, FindingSeverity.HIGH)
+    _add_report_finding(db_session, run, criterion, FindingSeverity.HIGH, fix_available=False)
+
+    body = client.get(f"/repositories/{repo.id}/report").json()
+
+    high = next(entry for entry in body["risk"] if entry["severity"] == "HIGH")
+    assert high["blocked"] == 1
+    assert (body["risk_index"], body["actionable_risk_index"]) == (32, 16)
 
 
 def test_badge_returns_404_when_repository_missing(client):
