@@ -288,8 +288,9 @@ def get_repository_report(
         scored_at=scoring_run.scored_at,
         global_score=scoring_run.global_score,
         categories=category_reports,
-        risk=risk,
-        risk_index=sum(entry.weighted for entry in risk),
+        risk=risk.points,
+        risk_index=risk.risk_index,
+        actionable_risk_index=risk.actionable_risk_index,
     )
 
 

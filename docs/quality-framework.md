@@ -169,7 +169,7 @@ Per category: objective, archetype, evidence/tool, weight note, confidence basel
 | 4.1 | Dependency vulnerabilities (CVE) | A | pip-audit / `pnpm audit` / `composer audit`, severity-tiered | HIGH | Feeds P2 (§3.2) |
 | 4.2 | Secrets in tracked history | A | Gitleaks, git-history mode | HIGH | Feeds P1 (§3.2) |
 | 4.3 | SAST findings | A | Semgrep, severity-tiered | HIGH | FP rate tracked per-rule via D14's `human_verdict` feedback loop |
-| 4.4 | Container image vulnerabilities | A | Trivy image scan, HIGH/CRITICAL count | HIGH | `N/A` if no locally built image (`toolchain.md` precondition) |
+| 4.4 | Container image vulnerabilities | A | Trivy image scan, HIGH/CRITICAL. Vulnerabilities with a fixed version set the band (HIGH=4, CRITICAL=2); those with no upstream fix yet only cap the score at 8 and stay in the weighted risk, shown apart as not fixable now | HIGH | `N/A` if no locally built image (`toolchain.md` precondition) |
 | 4.5 | Dockerfile hardening | B | Hadolint findings density | HIGH | |
 | 4.6a | AuthN/authZ hygiene | A | Semgrep, registry authN/authZ rulesets (`p/security-audit` + framework-specific packs), candidate, not smoke-tested | - | Coverage likely uneven across FastAPI/Laravel/Vue-Node stacks, to verify at smoke-test; still gap until validated (§5) |
 | 4.6b | HTTP security headers | A | mdn-http-observatory (candidate, runtime check against a running server, graded score); fallback candidate `shcheck` (presence-only) | - | Same "needs a running server" precondition as Lighthouse/Playwright; still gap until validated (§5) |

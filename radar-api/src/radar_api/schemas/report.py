@@ -68,3 +68,5 @@ class RepositoryReport(BaseModel):
     categories: list[CategoryReport]
     risk: list[SeverityRiskPoint]
     risk_index: int
+    # Risk left once findings with no available fix are set aside; None when unknown.
+    actionable_risk_index: int | None

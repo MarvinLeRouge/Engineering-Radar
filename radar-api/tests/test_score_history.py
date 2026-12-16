@@ -222,6 +222,7 @@ def test_score_history_reports_weighted_risk_per_severity(client, db_session):
         "count": 2,
         "excluded": 0,
         "wont_fix": 0,
+        "blocked": 0,
         "weighted": 128,
     }
     assert risk["HIGH"]["count"] == 0
@@ -248,6 +249,7 @@ def test_score_history_risk_excludes_closed_and_false_positive_findings(client, 
         "count": 1,
         "excluded": 3,
         "wont_fix": 1,
+        "blocked": 0,
         "weighted": 16,
     }
     assert point["risk_index"] == 16
@@ -260,7 +262,40 @@ def test_score_history_risk_is_zero_without_findings(client, db_session):
     point = client.get(f"/repositories/{repo.id}/score-history").json()[0]
 
     assert point["risk_index"] == 0
+    assert point["actionable_risk_index"] == 0
     assert all(entry["count"] == 0 for entry in point["risk"])
+
+
+def test_score_history_splits_risk_without_an_available_fix(client, db_session):
+    repo = _make_repository(db_session)
+    _, run = _make_scoring_run(db_session, repo, "a" * 40, "2026-01-01T00:00:00", 5.0)
+    _add_findings(db_session, run, FindingSeverity.HIGH, 1)
+    _add_findings(db_session, run, FindingSeverity.HIGH, 2, fix_available=False)
+    # Accepted findings stay out of the risk, blocked or not.
+    _add_findings(
+        db_session, run, FindingSeverity.HIGH, 1, fix_available=False, status=FindingStatus.WONT_FIX
+    )
+    _add_findings(db_session, run, FindingSeverity.LOW, 1)
+
+    point = client.get(f"/repositories/{repo.id}/score-history").json()[0]
+
+    high = next(entry for entry in point["risk"] if entry["severity"] == "HIGH")
+    assert (high["count"], high["blocked"], high["weighted"]) == (3, 2, 48)
+    assert point["risk_index"] == 49
+    assert point["actionable_risk_index"] == 17
+
+
+def test_score_history_actionable_risk_is_unknown_for_runs_scored_before_fix_tracking(
+    client, db_session
+):
+    repo = _make_repository(db_session)
+    _, run = _make_scoring_run(db_session, repo, "a" * 40, "2026-01-01T00:00:00", 5.0)
+    _add_findings(db_session, run, FindingSeverity.HIGH, 1, fix_available=None)
+
+    point = client.get(f"/repositories/{repo.id}/score-history").json()[0]
+
+    assert point["risk_index"] == 16
+    assert point["actionable_risk_index"] is None
 
 
 def test_score_history_marks_categories_with_no_implemented_criterion(client, db_session):

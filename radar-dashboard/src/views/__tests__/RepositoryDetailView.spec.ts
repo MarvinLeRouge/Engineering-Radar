@@ -66,6 +66,7 @@ describe('RepositoryDetailView', () => {
         scored_at: '2026-01-01',
         risk: [],
         risk_index: 0,
+        actionable_risk_index: null,
         global_score: null,
         categories: [
           {
@@ -151,6 +152,7 @@ describe('RepositoryDetailView', () => {
         scored_at: '2026-01-01',
         risk: [],
         risk_index: 0,
+        actionable_risk_index: null,
         global_score: null,
         categories: [
           {
@@ -209,6 +211,7 @@ describe('RepositoryDetailView', () => {
         scored_at: '2026-03-15',
         risk: [],
         risk_index: 0,
+        actionable_risk_index: null,
         global_score: null,
         categories: [],
       }
@@ -232,8 +235,19 @@ describe('RepositoryDetailView', () => {
         commit_sha: 'a',
         audited_at: '2026-01-01',
         scored_at: '2026-03-15',
-        risk: [{ severity: 'HIGH', weight: 16, count: 2, excluded: 0, wont_fix: 0, weighted: 32 }],
+        risk: [
+          {
+            severity: 'HIGH',
+            weight: 16,
+            count: 2,
+            excluded: 0,
+            wont_fix: 0,
+            blocked: 0,
+            weighted: 32,
+          },
+        ],
         risk_index: 32,
+        actionable_risk_index: null,
         global_score: null,
         categories: [],
       }
@@ -260,6 +274,7 @@ describe('RepositoryDetailView', () => {
         global_score: 7.42,
         risk: [],
         risk_index: 0,
+        actionable_risk_index: null,
         categories: [],
       }
     })
@@ -292,6 +307,7 @@ describe('RepositoryDetailView', () => {
           scored_at: '2026-02-01',
           risk: [],
           risk_index: 0,
+          actionable_risk_index: null,
           global_score: null,
           categories: [],
         }
@@ -329,6 +345,7 @@ describe('RepositoryDetailView', () => {
           scored_at: '2026-02-01',
           risk: [],
           risk_index: 0,
+          actionable_risk_index: null,
           global_score: null,
           categories: [
             {
@@ -380,6 +397,7 @@ describe('RepositoryDetailView', () => {
       scored_at: '2026-01-01',
       risk: [],
       risk_index: 0,
+      actionable_risk_index: null,
       global_score: null,
       categories: [
         {
@@ -527,6 +545,7 @@ describe('RepositoryDetailView', () => {
           categories: [],
           risk: [],
           risk_index: 0,
+          actionable_risk_index: null,
         },
         {
           scoring_run_id: 2,
@@ -537,6 +556,7 @@ describe('RepositoryDetailView', () => {
           categories: [],
           risk: [],
           risk_index: 0,
+          actionable_risk_index: null,
         },
       ]
     })
@@ -564,6 +584,7 @@ describe('RepositoryDetailView', () => {
           categories: [],
           risk: [],
           risk_index: 0,
+          actionable_risk_index: null,
         },
         {
           scoring_run_id: 2,
@@ -574,6 +595,7 @@ describe('RepositoryDetailView', () => {
           categories: [],
           risk: [],
           risk_index: 0,
+          actionable_risk_index: null,
         },
       ]
     })
@@ -621,6 +643,7 @@ describe('RepositoryDetailView', () => {
           categories: [],
           risk: [],
           risk_index: 0,
+          actionable_risk_index: null,
         },
         {
           scoring_run_id: 2,
@@ -631,6 +654,7 @@ describe('RepositoryDetailView', () => {
           categories: [],
           risk: [],
           risk_index: 0,
+          actionable_risk_index: null,
         },
       ]
     })

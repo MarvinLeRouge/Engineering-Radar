@@ -18,7 +18,15 @@
         data-testid="risk-segment"
         :class="`risk-bar__segment risk-bar__segment--${layer.severity.toLowerCase()}`"
         :style="{ flexGrow: layer.weighted }"
-      />
+      >
+        <span
+          v-for="part in layer.parts"
+          :key="part.kind"
+          data-testid="risk-segment-part"
+          :class="`risk-bar__part risk-bar__part--${part.kind}`"
+          :style="{ flexGrow: part.weighted }"
+        />
+      </span>
     </div>
 
     <p v-if="riskIndex === 0" class="risk-bar__legend risk-bar__legend--clear">No open finding</p>
@@ -38,6 +46,20 @@
         <span v-if="layer.wont_fix">{{ layer.wontFixNote }}</span>
       </li>
     </ul>
+
+    <!-- Kept apart from the legend so neither line grows too long. -->
+    <ul v-if="blockedRisk > 0" data-testid="risk-fix-split" class="risk-bar__split">
+      <li data-testid="risk-fixable" class="risk-bar__split-item">
+        <span class="risk-bar__swatch risk-bar__swatch--fixable" aria-hidden="true" />
+        <span class="risk-bar__legend-name">Fixable now</span>
+        <span class="risk-bar__split-value">{{ actionableRiskIndex }}</span>
+      </li>
+      <li data-testid="risk-blocked" class="risk-bar__split-item">
+        <span class="risk-bar__swatch risk-bar__swatch--blocked" aria-hidden="true" />
+        <span class="risk-bar__legend-name">No upstream fix</span>
+        <span class="risk-bar__split-value">{{ blockedRisk }}</span>
+      </li>
+    </ul>
   </section>
 </template>
 
@@ -45,7 +67,12 @@
 import { computed } from 'vue'
 import type { SeverityRiskPoint } from '@/api/client'
 
-const props = defineProps<{ risk: SeverityRiskPoint[]; riskIndex: number }>()
+const props = defineProps<{
+  risk: SeverityRiskPoint[]
+  riskIndex: number
+  /** Null for audits scored before fix tracking: nothing is drawn as blocked then. */
+  actionableRiskIndex: number | null
+}>()
 
 // Heaviest first, matching RiskHistoryChart; weights come from the API, never duplicated here.
 const LABELS: Record<string, string> = {
@@ -70,7 +97,24 @@ const layers = computed(() =>
     })),
 )
 
-const segments = computed(() => layers.value.filter((layer) => layer.weighted > 0))
+const fixTracked = computed(() => props.actionableRiskIndex !== null)
+
+const blockedRisk = computed(() =>
+  fixTracked.value ? props.riskIndex - (props.actionableRiskIndex ?? 0) : 0,
+)
+
+const segments = computed(() =>
+  layers.value
+    .filter((layer) => layer.weighted > 0)
+    .map((layer) => {
+      const blocked = fixTracked.value ? layer.blocked * layer.weight : 0
+      const parts = [
+        { kind: 'fixable', weighted: layer.weighted - blocked },
+        { kind: 'blocked', weighted: blocked },
+      ].filter((part) => part.weighted > 0)
+      return { ...layer, parts }
+    }),
+)
 </script>
 
 <style scoped>
@@ -117,9 +161,24 @@ const segments = computed(() => layers.value.filter((layer) => layer.weighted > 
 }
 
 .risk-bar__segment {
+  display: flex;
   flex-basis: 0;
   /* A single low finding next to many critical ones must stay visible. */
   min-width: 3px;
+}
+
+.risk-bar__part {
+  flex-basis: 0;
+  background: inherit;
+}
+
+/* No fix exists yet: same severity hue, hatched, so it reads as risk you cannot act on today. */
+.risk-bar__part--blocked {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 3px,
+    var(--color-surface) 3px 5px
+  );
 }
 
 .risk-bar__segment--critical {
@@ -161,6 +220,38 @@ const segments = computed(() => layers.value.filter((layer) => layer.weighted > 
   width: 0.625rem;
   height: 0.625rem;
   border-radius: 2px;
+}
+
+.risk-bar__swatch--fixable {
+  background: var(--color-ink-soft);
+}
+
+.risk-bar__swatch--blocked {
+  background: var(--color-ink-soft)
+    repeating-linear-gradient(-45deg, transparent 0 2px, var(--color-surface) 2px 3.5px);
+}
+
+.risk-bar__split {
+  list-style: none;
+  padding: 0;
+  margin-top: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-meta);
+  color: var(--color-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-bar__split-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.risk-bar__split-value {
+  color: var(--color-ink);
+  font-weight: var(--weight-semibold);
 }
 
 .risk-bar__legend-name {

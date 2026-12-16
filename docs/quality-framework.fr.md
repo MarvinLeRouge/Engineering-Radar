@@ -169,7 +169,7 @@ Par catégorie : objectif, archétype, preuve/outil, note de poids, confiance de
 | 4.1 | Vulnérabilités de dépendances (CVE) | A | pip-audit / `pnpm audit` / `composer audit`, échelonné par sévérité | HAUTE | Alimente P2 (§3.2) |
 | 4.2 | Secrets dans l'historique suivi | A | Gitleaks, mode historique git | HAUTE | Alimente P1 (§3.2) |
 | 4.3 | Constats SAST | A | Semgrep, échelonné par sévérité | HAUTE | Taux de FP suivi par règle via la boucle de feedback `human_verdict` de D14 |
-| 4.4 | Vulnérabilités d'image conteneur | A | Scan d'image Trivy, comptage HIGH/CRITICAL | HAUTE | `N/A` si aucune image construite localement (précondition `toolchain.md`) |
+| 4.4 | Vulnérabilités d'image conteneur | A | Scan d'image Trivy, HIGH/CRITICAL. Les vulnérabilités avec une version corrigée fixent la bande (HIGH=4, CRITICAL=2) ; celles sans correctif amont plafonnent seulement le score à 8 et restent dans le risque pondéré, affichées à part comme non corrigeables maintenant | HAUTE | `N/A` si aucune image construite localement (précondition `toolchain.md`) |
 | 4.5 | Durcissement du Dockerfile | B | Densité de constats Hadolint | HAUTE | |
 | 4.6a | Hygiène AuthN/AuthZ | A | Semgrep, rulesets registry authN/authZ (`p/security-audit` + packs spécifiques au framework), candidat, non smoke-testé | - | Couverture probablement inégale entre les stacks FastAPI/Laravel/Vue-Node, à vérifier au smoke-test ; toujours une lacune jusqu'à validation (§5) |
 | 4.6b | En-têtes de sécurité HTTP | A | mdn-http-observatory (candidat, vérification runtime contre un serveur actif, score noté) ; candidat de repli `shcheck` (présence uniquement) | - | Même précondition « nécessite un serveur actif » que Lighthouse/Playwright ; toujours une lacune jusqu'à validation (§5) |

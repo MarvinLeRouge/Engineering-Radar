@@ -57,6 +57,7 @@ describe('repositories store', () => {
       categories: [],
       risk: [],
       risk_index: 0,
+      actionable_risk_index: null,
       global_score: null,
     }
     vi.mocked(client.getRepositoryReport).mockResolvedValueOnce(report)
@@ -88,6 +89,7 @@ describe('repositories store', () => {
       scored_at: '2026-01-01',
       risk: [],
       risk_index: 0,
+      actionable_risk_index: null,
       global_score: null,
       categories: [],
     }
@@ -110,6 +112,7 @@ describe('repositories store', () => {
         categories: [],
         risk: [],
         risk_index: 0,
+        actionable_risk_index: null,
       },
     ]
     vi.mocked(client.getScoreHistory).mockResolvedValueOnce(points)

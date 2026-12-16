@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from radar_core.db import persisted_id
 from radar_core.enums import Confidence, FindingSeverity, FindingStatus, HumanVerdict
 from radar_core.finding_fingerprint import compute_fingerprint
@@ -17,8 +19,11 @@ from radar_audit.normalizers.shared import (
     save_criterion_score,
 )
 
-_RECOMMENDATION_TEXT = (
-    "Rebuild the container image on top of a patched base image or package version."
+_FIXABLE_RECOMMENDATION = (
+    "Rebuild the container image on a patched base image, or bump {pkg} to {fix_version}."
+)
+_UNFIXED_RECOMMENDATION = (
+    "No upstream fix yet ({status}): track it, or move to a base image without {pkg}."
 )
 _SEVERITY_ENUM = {"HIGH": FindingSeverity.HIGH, "CRITICAL": FindingSeverity.CRITICAL}
 # Trivy is invoked with --severity HIGH,CRITICAL (per toolchain.md), so only these
@@ -26,6 +31,9 @@ _SEVERITY_ENUM = {"HIGH": FindingSeverity.HIGH, "CRITICAL": FindingSeverity.CRIT
 # portfolio-wide calibration, per the category-4 spec's §3.1.
 _BAND_VALUE = {"NONE": 10.0, "HIGH": 4.0, "CRITICAL": 2.0}
 _SEVERITY_RANK = {"NONE": 0, "HIGH": 1, "CRITICAL": 2}
+# Vulnerabilities nobody can patch yet still weigh on the score, but only down to this
+# ceiling: the bands above are kept for what the maintainer can fix today.
+_UNFIXED_ONLY_VALUE = 8.0
 
 
 def normalize_container_image_vulnerabilities(
@@ -34,7 +42,11 @@ def normalize_container_image_vulnerabilities(
     criterion: Criterion,
     tool_results: list[ToolResult],
 ) -> Score | None:
-    """Score built container images by their Trivy-reported vulnerabilities, one finding each."""
+    """Score built container images by their Trivy-reported vulnerabilities, one finding each.
+
+    Fixable vulnerabilities set the severity band; vulnerabilities without an upstream
+    fix only cap the score at 8.0.
+    """
     relevant = [
         r
         for r in tool_results
@@ -44,11 +56,15 @@ def normalize_container_image_vulnerabilities(
         return None
 
     worst = "NONE"
+    has_unfixed = False
     for tool_result in relevant:
         for vuln in tool_result.raw_output.get("vulnerabilities", []):
             severity = vuln.get("severity", "HIGH")
             resolved_severity = _SEVERITY_ENUM.get(severity, FindingSeverity.HIGH)
+            # The description feeds the fingerprint: fix details stay out of it, so a
+            # human verdict survives the day a fix gets published.
             description = f"{vuln['id']}: {vuln['pkg']}"
+            fix_available = bool(vuln.get("fix_version"))
             finding = add_finding_with_recommendation(
                 session,
                 Finding(
@@ -66,14 +82,26 @@ def normalize_container_image_vulnerabilities(
                     confidence=Confidence.HIGH,
                     status=FindingStatus.OPEN,
                     human_verdict=HumanVerdict.UNREVIEWED,
+                    fix_available=fix_available,
                 ),
-                _RECOMMENDATION_TEXT,
+                _recommendation(vuln, fix_available),
             )
             if is_dismissed(session, finding):
                 continue
-            if _SEVERITY_RANK.get(severity, 1) > _SEVERITY_RANK[worst]:
+            if not fix_available:
+                has_unfixed = True
+            elif _SEVERITY_RANK.get(severity, 1) > _SEVERITY_RANK[worst]:
                 worst = severity
 
-    return save_criterion_score(
-        session, scoring_run, criterion, _BAND_VALUE[worst], Confidence.HIGH
-    )
+    value = _BAND_VALUE[worst]
+    if worst == "NONE" and has_unfixed:
+        value = _UNFIXED_ONLY_VALUE
+    return save_criterion_score(session, scoring_run, criterion, value, Confidence.HIGH)
+
+
+def _recommendation(vuln: dict[str, Any], fix_available: bool) -> str:
+    if fix_available:
+        return _FIXABLE_RECOMMENDATION.format(pkg=vuln["pkg"], fix_version=vuln["fix_version"])
+    # Trivy's own status (affected, will_not_fix, fix_deferred, end_of_life...) when known.
+    status = vuln.get("status") or "affected"
+    return _UNFIXED_RECOMMENDATION.format(pkg=vuln["pkg"], status=status)

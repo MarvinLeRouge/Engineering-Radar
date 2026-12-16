@@ -21,6 +21,7 @@ class SeverityRiskPoint(BaseModel):
 
     `count` covers OPEN findings not marked FALSE_POSITIVE and `excluded` the rest;
     `wont_fix` is the part of `excluded` accepted as WONT_FIX true positives (still in the score);
+    `blocked` is the part of `count` with no fix available today (still in the risk);
     `weighted` is `count` times the severity's risk `weight`.
     """
 
@@ -29,6 +30,7 @@ class SeverityRiskPoint(BaseModel):
     count: int
     excluded: int
     wont_fix: int
+    blocked: int
     weighted: int
 
 
@@ -43,3 +45,5 @@ class ScoreHistoryPoint(BaseModel):
     categories: list[CategoryScorePoint]
     risk: list[SeverityRiskPoint]
     risk_index: int
+    # Risk left once findings with no available fix are set aside; None when unknown.
+    actionable_risk_index: int | None

@@ -7,13 +7,14 @@ const WEIGHTS = { CRITICAL: 64, HIGH: 16, MEDIUM: 4, LOW: 1 } as const
 
 type Counts = Partial<Record<keyof typeof WEIGHTS, number>>
 
-function risk(counts: Counts, wontFix: Counts = {}): SeverityRiskPoint[] {
+function risk(counts: Counts, wontFix: Counts = {}, blocked: Counts = {}): SeverityRiskPoint[] {
   return (Object.keys(WEIGHTS) as (keyof typeof WEIGHTS)[]).map((severity) => ({
     severity,
     weight: WEIGHTS[severity],
     count: counts[severity] ?? 0,
     excluded: wontFix[severity] ?? 0,
     wont_fix: wontFix[severity] ?? 0,
+    blocked: blocked[severity] ?? 0,
     weighted: (counts[severity] ?? 0) * WEIGHTS[severity],
   }))
 }
@@ -21,7 +22,15 @@ function risk(counts: Counts, wontFix: Counts = {}): SeverityRiskPoint[] {
 function mountBar(counts: Counts, wontFix: Counts = {}) {
   const entries = risk(counts, wontFix)
   const riskIndex = entries.reduce((sum, entry) => sum + entry.weighted, 0)
-  return mount(RiskBar, { props: { risk: entries, riskIndex } })
+  return mount(RiskBar, { props: { risk: entries, riskIndex, actionableRiskIndex: riskIndex } })
+}
+
+function mountWithBlocked(counts: Counts, blocked: Counts, known = true) {
+  const entries = risk(counts, {}, blocked)
+  const riskIndex = entries.reduce((sum, entry) => sum + entry.weighted, 0)
+  const blockedRisk = entries.reduce((sum, entry) => sum + entry.blocked * entry.weight, 0)
+  const actionableRiskIndex = known ? riskIndex - blockedRisk : null
+  return mount(RiskBar, { props: { risk: entries, riskIndex, actionableRiskIndex } })
 }
 
 describe('RiskBar', () => {
@@ -88,5 +97,40 @@ describe('RiskBar', () => {
     expect(wrapper.find('[data-testid="risk-legend-item"]').text()).toBe(
       "High 0 x16 = 0 (+3 won't fix, not counted)",
     )
+  })
+
+  describe('findings with no upstream fix', () => {
+    it('splits a severity segment into a fixable part and a hatched blocked part', () => {
+      const wrapper = mountWithBlocked({ CRITICAL: 1, HIGH: 3 }, { HIGH: 2 })
+
+      const high = wrapper.findAll('[data-testid="risk-segment"]')[1]!
+      const parts = high.findAll('[data-testid="risk-segment-part"]')
+      expect(parts.map((p) => p.attributes('style'))).toEqual(['flex-grow: 16;', 'flex-grow: 32;'])
+      expect(parts[1]!.classes()).toContain('risk-bar__part--blocked')
+      const critical = wrapper.findAll('[data-testid="risk-segment"]')[0]!
+      expect(critical.findAll('[data-testid="risk-segment-part"]')).toHaveLength(1)
+    })
+
+    it('shows what is fixable now and what waits for a fix, apart from the legend', () => {
+      const wrapper = mountWithBlocked({ CRITICAL: 1, HIGH: 3 }, { HIGH: 2 })
+
+      const split = wrapper.find('[data-testid="risk-fix-split"]')
+      expect(split.find('[data-testid="risk-fixable"]').text()).toMatch(/^Fixable now\s*80$/)
+      expect(split.find('[data-testid="risk-blocked"]').text()).toMatch(/^No upstream fix\s*32$/)
+    })
+
+    it('hides the split when every finding is fixable', () => {
+      const wrapper = mountWithBlocked({ HIGH: 3 }, {})
+
+      expect(wrapper.find('[data-testid="risk-fix-split"]').exists()).toBe(false)
+    })
+
+    it('hides the split when the audit predates fix tracking', () => {
+      const wrapper = mountWithBlocked({ HIGH: 3 }, { HIGH: 2 }, false)
+
+      expect(wrapper.find('[data-testid="risk-fix-split"]').exists()).toBe(false)
+      const parts = wrapper.findAll('[data-testid="risk-segment-part"]')
+      expect(parts).toHaveLength(1)
+    })
   })
 })
