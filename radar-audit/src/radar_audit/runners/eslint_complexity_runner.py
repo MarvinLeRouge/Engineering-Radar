@@ -12,7 +12,38 @@ from radar_audit.runner import RawToolOutput
 from radar_audit.runners.shared import raw_fallback, relativize_file_field, run_timed, tool_output
 from radar_audit.scope import TESTS_AND_MIGRATIONS, exclusion_glob
 
-_AUDIT_CONFIG = 'module.exports = [{ rules: { complexity: ["error", 0] } }];\n'
+# Flat config only lints *.js/*.cjs/*.mjs unless other files are matched by a `files` entry
+# with a parser that reads them, so JSX, TS and Vue need explicit blocks. The parsers come
+# with eslint through npx: resolved next to the eslint that runs (npx cache, or the
+# project's own eslint when npx reuses it), then from every node_modules/.bin on PATH.
+_AUDIT_CONFIG = """\
+const path = require("node:path");
+const bins = (process.env.PATH || "").split(path.delimiter);
+const roots = bins
+  .filter((dir) => dir.endsWith(path.join("node_modules", ".bin")))
+  .map((dir) => path.dirname(path.dirname(dir)));
+const load = (name) =>
+  require(require.resolve(name, { paths: [path.dirname(process.argv[1]), ...roots] }));
+const tsParser = load("typescript-eslint").parser;
+const vueParser = load("vue-eslint-parser");
+const rules = { complexity: ["error", 0] };
+module.exports = [
+  {
+    files: ["**/*.{js,cjs,mjs,jsx}"],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    rules,
+  },
+  { files: ["**/*.{ts,cts,mts,tsx}"], languageOptions: { parser: tsParser }, rules },
+  {
+    files: ["**/*.vue"],
+    languageOptions: {
+      parser: vueParser,
+      parserOptions: { parser: tsParser, extraFileExtensions: [".vue"] },
+    },
+    rules,
+  },
+];
+"""
 _COMPLEXITY_PATTERN = re.compile(r"^(.+) has a complexity of (\d+)")
 _ALWAYS_EXCLUDED_DIRNAMES = ("node_modules", "vendor", "dist", "build")
 
@@ -39,6 +70,8 @@ class EslintComplexityRunner:
             command = [
                 "npx",
                 "--package=eslint",
+                "--package=typescript-eslint",
+                "--package=vue-eslint-parser",
                 "--",
                 "eslint",
                 "-c",
