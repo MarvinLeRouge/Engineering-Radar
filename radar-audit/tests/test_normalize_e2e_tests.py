@@ -121,3 +121,25 @@ def test_returns_none_when_no_javascript_subproject(db_session):
     score = normalize_e2e_tests(db_session, scoring_run, criterion, [ci_result])
 
     assert score is None
+
+
+def test_one_javascript_subproject_with_playwright_is_enough(db_session):
+    """A workspace keeps its e2e suite at the root: members without Playwright don't zero it."""
+    audit, scoring_run, criterion = _setup(db_session)
+    results = [
+        _playwright_result(audit.id, present=True, subproject_path="."),
+        _playwright_result(audit.id, present=False, subproject_path="apps/api"),
+        _playwright_result(audit.id, present=False, subproject_path="apps/web"),
+        _ci_result(audit.id, playwright_execution_found=True),
+    ]
+    for result in results:
+        db_session.add(result)
+    db_session.commit()
+
+    score = normalize_e2e_tests(db_session, scoring_run, criterion, results)
+
+    assert score is not None
+    assert score.value == 10.0
+    assert (
+        db_session.exec(select(Finding).where(Finding.scoring_run_id == scoring_run.id)).all() == []
+    )

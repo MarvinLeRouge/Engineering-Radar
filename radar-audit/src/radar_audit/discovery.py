@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import os
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+import yaml
 
 _MANIFEST_STACKS: dict[str, str] = {
     "pyproject.toml": "python",
@@ -22,13 +26,16 @@ class SubProject:
 
 
 def discover_subprojects(repo_path: Path) -> list[SubProject]:
-    """List the repo root and its visible child directories that contain a stack manifest."""
+    """List the repo root, its visible child directories and its declared JS workspace
+    members (any depth) that contain a stack manifest."""
     subprojects = [SubProject(path=repo_path, stack=stack) for stack in _manifests_at(repo_path)]
 
-    for child in sorted(
-        p for p in repo_path.iterdir() if p.is_dir() and not p.name.startswith(".")
-    ):
-        subprojects.extend(SubProject(path=child, stack=stack) for stack in _manifests_at(child))
+    children = sorted(p for p in repo_path.iterdir() if p.is_dir() and not p.name.startswith("."))
+    members = [m for m in _workspace_members(repo_path) if m not in children]
+    for directory in children + members:
+        subprojects.extend(
+            SubProject(path=directory, stack=stack) for stack in _manifests_at(directory)
+        )
 
     if not subprojects:
         return [SubProject(path=repo_path, stack="unknown")]
@@ -42,3 +49,49 @@ def _manifests_at(directory: Path) -> list[str]:
         if (directory / manifest_name).is_file() and stack not in stacks:
             stacks.append(stack)
     return stacks
+
+
+def _workspace_members(repo_path: Path) -> list[Path]:
+    """Directories declared as pnpm, npm or yarn workspace members, sorted, inside the repo."""
+    patterns = _workspace_patterns(repo_path)
+    included = {path for p in patterns if not p.startswith("!") for path in _expand(repo_path, p)}
+    excluded = {path for p in patterns if p.startswith("!") for path in _expand(repo_path, p[1:])}
+    return sorted(included - excluded)
+
+
+def _workspace_patterns(repo_path: Path) -> list[str]:
+    declared: object = None
+    pnpm_file = repo_path / "pnpm-workspace.yaml"
+    if pnpm_file.is_file():
+        try:
+            data = yaml.safe_load(pnpm_file.read_text(encoding="utf-8"))
+        except OSError, UnicodeDecodeError, yaml.YAMLError:
+            data = None
+        declared = data.get("packages") if isinstance(data, dict) else None
+    else:
+        try:
+            data = json.loads((repo_path / "package.json").read_text(encoding="utf-8"))
+        except OSError, UnicodeDecodeError, json.JSONDecodeError:
+            data = None
+        declared = data.get("workspaces") if isinstance(data, dict) else None
+        if isinstance(declared, dict):
+            declared = declared.get("packages")
+    if not isinstance(declared, list):
+        return []
+    return [p.strip() for p in declared if isinstance(p, str) and p.strip()]
+
+
+def _expand(repo_path: Path, pattern: str) -> list[Path]:
+    """Directories matching `pattern`, walked with node_modules and dot directories pruned
+    (a `**` pattern would otherwise enumerate every installed package before filtering)."""
+    root = repo_path.resolve()
+    members = []
+    for current, dirnames, _ in os.walk(repo_path):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d != "node_modules")
+        for name in dirnames:
+            candidate = Path(current) / name
+            relative = PurePosixPath(candidate.relative_to(repo_path).as_posix())
+            # A symlink may point outside the repository: only real in-repo directories count.
+            if relative.full_match(pattern.strip("/")) and candidate.resolve().is_relative_to(root):
+                members.append(candidate)
+    return members
