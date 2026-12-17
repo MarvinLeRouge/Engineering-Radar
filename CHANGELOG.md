@@ -300,6 +300,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(radar-online)* Harden registration client ip, limiter memory, slugs and emails
 - *(audit)* Read every workflow when scoring deployment automation (FIX-038)
 - *(audit)* Ignore framework-wired symbols in vulture dead-code scan (FIX-039)
+- *(audit)* Parse TypeScript and Vue files in the complexity scan (FIX-041)
 
 ### 🚜 Refactor
 

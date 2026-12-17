@@ -199,6 +199,48 @@ def test_runs_successfully_on_esm_type_targets(tmp_path):
     assert complexities and max(c["complexity"] for c in complexities) >= 11
 
 
+_COMPLEX_TS_FUNCTION = (
+    "export function classify(n: number): number {\n"
+    + "".join(f"  if (n === {i}) return {i};\n" for i in range(15))
+    + "  return -1;\n}\n"
+)
+
+_COMPLEX_VUE_COMPONENT = (
+    '<script setup lang="ts">\n'
+    "function pick(n: number): number {\n"
+    + "".join(f"  if (n === {i}) return {i};\n" for i in range(15))
+    + "  return -1;\n}\n"
+    "</script>\n"
+    "<template><div>{{ pick(1) }}</div></template>\n"
+)
+
+
+@pytest.mark.slow
+def test_measures_typescript_and_vue_files(tmp_path):
+    """Regression (FIX-041): the audit config had no parser, so .ts and .vue files were skipped."""
+    repo_path = tmp_path / "repo"
+    init_git_repo(
+        repo_path,
+        files={
+            "src/a.ts": _COMPLEX_TS_FUNCTION,
+            "src/b.vue": _COMPLEX_VUE_COMPONENT,
+            "src/c.tsx": _COMPLEX_TS_FUNCTION + "export const View = () => <div />;\n",
+            "src/d.jsx": _COMPLEX_FUNCTION + "export const View = () => <div />;\n",
+        },
+    )
+    _write_package_json(repo_path, esm_type=True)
+
+    result = EslintComplexityRunner().run(repo_path, exclude_paths=[])
+
+    worst_by_file: dict[str, int] = {}
+    for entry in result.raw_output["complexities"]:
+        worst_by_file[entry["file"]] = max(worst_by_file.get(entry["file"], 0), entry["complexity"])
+    assert worst_by_file["src/a.ts"] >= 11
+    assert worst_by_file["src/b.vue"] >= 11
+    assert worst_by_file["src/c.tsx"] >= 11
+    assert worst_by_file["src/d.jsx"] >= 11
+
+
 # --- fast tests: ESLint is faked, outputs come from real captured runs ---
 
 _FIXTURE = Path(__file__).parent / "fixtures" / "runners" / "eslint-complexity" / "complexity.json"
@@ -236,9 +278,16 @@ def test_passes_the_audit_config_and_always_excluded_dirs(tmp_path, fake_tool):
     EslintComplexityRunner().run(tmp_path, exclude_paths=[])
 
     command = calls[0]
-    assert command[:4] == ["npx", "--package=eslint", "--", "eslint"]
-    assert command[6] == str(tmp_path)
-    assert command[7:9] == ["--format", "json"]
+    assert command[:6] == [
+        "npx",
+        "--package=eslint",
+        "--package=typescript-eslint",
+        "--package=vue-eslint-parser",
+        "--",
+        "eslint",
+    ]
+    assert command[8] == str(tmp_path)
+    assert command[9:11] == ["--format", "json"]
     patterns = [command[i + 1] for i, a in enumerate(command) if a == "--ignore-pattern"]
     assert patterns == ["**/node_modules/**", "**/vendor/**", "**/dist/**", "**/build/**"]
     assert 'complexity: ["error", 0]' in seen["content"]
