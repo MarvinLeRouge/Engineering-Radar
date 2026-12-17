@@ -194,3 +194,4 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] CI-004 - Relever le seuil de couverture de 80 % à 85 % (seuils et docs)
 - [x] CI-005 - Analyser les modifications indexées avec gitleaks dans le hook pre-commit
 - [x] DOCS-015 - Rafraîchir la doc périmée : Node 26 dans le CONTRIBUTING, note sur l'inventaire Python dans le system design
+- [x] CHORE-017 - Modèle de pull request standard et règle de titre de PR dans CONTRIBUTING

@@ -504,3 +504,4 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(online)* Deploy radar-online to the VPS behind Traefik (CHORE-012)
 - *(gitignore)* Ignore local log files (CHORE-016)
 - *(deploy)* Load radar-online secrets.env in production
+- *(github)* Adopt the standard pull request template (CHORE-017)
