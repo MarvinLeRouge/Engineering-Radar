@@ -193,3 +193,4 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] CI-004 - Raise the coverage floor from 80% to 85% (gates and docs)
 - [x] CI-005 - Scan staged changes for secrets with gitleaks in the pre-commit hook
 - [x] DOCS-015 - Refresh stale docs: Node 26 in CONTRIBUTING, Python inventory note in the system design
+- [x] CHORE-017 - Standard pull request template and PR title rule in CONTRIBUTING
