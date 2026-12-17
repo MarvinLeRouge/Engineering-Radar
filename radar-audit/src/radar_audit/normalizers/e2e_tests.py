@@ -32,11 +32,11 @@ def normalize_e2e_tests(
         # No javascript sub-project ran PlaywrightPresenceRunner at all -> N/A.
         return None
 
-    worst_status = _worst_playwright_status(tool_results, playwright_results)
-    _add_status_finding(session, scoring_run, criterion, playwright_results[0], worst_status)
+    best_status = _best_playwright_status(tool_results, playwright_results)
+    _add_status_finding(session, scoring_run, criterion, playwright_results[0], best_status)
 
     return save_criterion_score(
-        session, scoring_run, criterion, _VALUE_BY_STATUS[worst_status], Confidence.MEDIUM
+        session, scoring_run, criterion, _VALUE_BY_STATUS[best_status], Confidence.MEDIUM
     )
 
 
@@ -46,15 +46,16 @@ def _status_for(present: bool, ci_wired: bool) -> int:
     return _DONE if ci_wired else _IN_PROGRESS
 
 
-def _worst_playwright_status(
+def _best_playwright_status(
     tool_results: list[ToolResult], playwright_results: list[ToolResult]
 ) -> int:
     ci_results = [r for r in tool_results if r.tool_name == "ci-workflow" and r.exit_code == 0]
     ci_wired = bool(
         ci_results and ci_results[0].raw_output.get("playwright_execution_found", False)
     )
-    # Worst-status-wins across every javascript sub-project (spec section 7).
-    return min(
+    # Best status wins: one e2e suite covers the whole app, and a workspace keeps it at the
+    # root while its members have none (spec section 7 said worst-wins before workspaces).
+    return max(
         _status_for(bool(r.raw_output.get("present", False)), ci_wired) for r in playwright_results
     )
 
@@ -64,9 +65,9 @@ def _add_status_finding(
     scoring_run: ScoringRun,
     criterion: Criterion,
     tool_result: ToolResult,
-    worst_status: int,
+    best_status: int,
 ) -> None:
-    if worst_status == _TODO:
+    if best_status == _TODO:
         _add_finding(
             session,
             scoring_run,
@@ -76,7 +77,7 @@ def _add_status_finding(
             "Repo is web-facing but has no Playwright E2E test setup",
             _RECOMMENDATION_TEXT_MISSING,
         )
-    elif worst_status == _IN_PROGRESS:
+    elif best_status == _IN_PROGRESS:
         _add_finding(
             session,
             scoring_run,

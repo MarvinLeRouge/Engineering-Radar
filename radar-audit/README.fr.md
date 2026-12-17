@@ -10,7 +10,15 @@ Moteur d'orchestration d'outils et de normalisation pour [Engineering-Radar](../
 d'analyse déterministes pertinents pour chaque stack détectée, et persiste
 leurs résultats bruts au regard de la taxonomie versionnée du Quality
 Framework. Le scoring transforme ensuite ces résultats en scores, findings,
-recommandations et éléments de roadmap. Voir
+recommandations et éléments de roadmap.
+
+Un sous-projet est un dossier qui contient un manifeste de stack (`pyproject.toml`
+ou `requirements.txt`, `package.json`, `composer.json`) : la racine du dépôt, ses
+dossiers de premier niveau, et les membres qu'un workspace JS déclare à n'importe
+quelle profondeur (`packages:` de `pnpm-workspace.yaml`, ou `workspaces` dans le
+`package.json` racine).
+
+Voir
 [`docs/quality-framework.md`](../docs/quality-framework.md) pour la
 méthodologie complète et [`docs/toolchain.md`](../docs/toolchain.md) pour la
 sélection de chaque outil.

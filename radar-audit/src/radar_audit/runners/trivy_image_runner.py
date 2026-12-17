@@ -120,13 +120,13 @@ class TrivyImageRunner:
         )
         lines = completed.stdout.splitlines()
 
-        # discover_subprojects only ever nests one level deep, so target_path's
-        # parent -- when it isn't target_path itself, i.e. target_path isn't a
-        # filesystem root -- is reliably either the repo root (for a nested
-        # subproject like repo/backend) or some unrelated ancestor (for the
-        # repo-root subproject itself, where a compound match should never
-        # fire). Trying the compound key first resolves a nested subproject
-        # precisely (e.g. "geochallenge-tracker-backend", not just "backend",
+        # Assumes a first-level subproject: target_path's parent is the repo root
+        # (repo/backend) or an unrelated ancestor (for the repo-root subproject,
+        # where a compound match should never fire). Workspace members sit deeper
+        # (repo/apps/api), so their parent is not the repo: shortcut, to replace by
+        # compose-based resolution (FIX-040). Trying the compound key first
+        # resolves a nested subproject precisely
+        # (e.g. "geochallenge-tracker-backend", not just "backend",
         # which would also match an unrelated repo's own "backend" image on
         # the same machine); falling back to the plain name preserves the
         # original single-image-per-repo behavior for the root subproject.

@@ -9,7 +9,14 @@ Tool orchestration and normalization engine for [Engineering-Radar](../README.md
 `radar-audit` discovers a repository's sub-projects, runs the deterministic
 analysis tools relevant to each detected stack, and persists their raw
 results against the versioned Quality Framework taxonomy. Scoring then turns
-those results into scores, findings, recommendations and roadmap items. See
+those results into scores, findings, recommendations and roadmap items.
+
+A sub-project is any directory holding a stack manifest (`pyproject.toml` or
+`requirements.txt`, `package.json`, `composer.json`): the repository root, its
+first-level directories, and the members a JS workspace declares at any depth
+(`pnpm-workspace.yaml` `packages:`, or `workspaces` in the root `package.json`).
+
+See
 [`docs/quality-framework.md`](../docs/quality-framework.md) for the full
 methodology and [`docs/toolchain.md`](../docs/toolchain.md) for how each
 tool was selected.
