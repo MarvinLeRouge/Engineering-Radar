@@ -143,8 +143,8 @@ def test_chains_husky_hook_through_lint_staged_with_directory_scoped_patterns(tm
 
     assert result.raw_output["tier"] == "husky"
     assert result.raw_output["entries"] == [
-        {"id": "eslint", "files": "backend/**/*.js"},
-        {"id": "eslint", "files": "frontend/**/*.js"},
+        {"id": "eslint", "files": "backend/**/*.js", "entry": "eslint --fix"},
+        {"id": "eslint", "files": "frontend/**/*.js", "entry": "eslint --fix"},
     ]
 
 
@@ -167,8 +167,8 @@ def test_parses_lefthook_config_commands(tmp_path):
 
     assert result.raw_output["tier"] == "lefthook"
     assert result.raw_output["entries"] == [
-        {"id": "eslint", "files": None},
-        {"id": "prettier", "files": None},
+        {"id": "eslint", "files": None, "entry": "eslint ."},
+        {"id": "prettier", "files": None, "entry": "prettier --check ."},
     ]
 
 
@@ -195,3 +195,26 @@ def test_reports_tool_identity():
     assert runner.tool_name == "pre-commit-gate"
     assert runner.scope == "repo"
     assert runner.supported_stacks == frozenset()
+
+
+def test_husky_entry_keeps_the_wrapped_command(tmp_path):
+    repo_path = tmp_path / "repo"
+    init_git_repo(
+        repo_path,
+        files={
+            ".husky/pre-commit": "pnpm lint-staged\n",
+            "package.json": json.dumps(
+                {"lint-staged": {"apps/web/**/*.vue": ["bash -c 'pnpm --filter web typecheck'"]}}
+            ),
+        },
+    )
+
+    result = PreCommitGateRunner().run(repo_path, exclude_paths=[])
+
+    assert result.raw_output["entries"] == [
+        {
+            "id": "bash",
+            "files": "apps/web/**/*.vue",
+            "entry": "bash -c 'pnpm --filter web typecheck'",
+        }
+    ]

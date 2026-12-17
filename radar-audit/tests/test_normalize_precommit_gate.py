@@ -449,3 +449,97 @@ def test_straddling_bonus_applies_to_descriptive_pint_hook_id(db_session):
     ).all()
     assert len(findings) == 1
     assert findings[0].description == "No pre-commit type-check hook covers backend"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "bash -c 'pnpm --filter web typecheck'",
+        "bash -c 'cd frontend && npm run typecheck'",
+        "bash -c 'npx vue-tsc --noEmit'",
+        "npm run type-check",
+    ],
+)
+def test_wrapped_type_check_command_covers_the_type_check_cell(db_session, command):
+    audit, scoring_run, criterion = _setup(db_session)
+    frontend_evidence = _stack_evidence(audit.id, "eslint", "apps/web")
+    gate = _gate_result(
+        audit.id,
+        "husky",
+        [
+            {"id": "eslint", "files": "apps/web/**/*.vue", "entry": "eslint --fix"},
+            {"id": "prettier", "files": "apps/web/**/*.vue", "entry": "prettier --write"},
+            {"id": command.split()[0], "files": "apps/web/**/*.vue", "entry": command},
+        ],
+    )
+    db_session.add_all([frontend_evidence, gate])
+    db_session.commit()
+
+    score = normalize_precommit_gate(db_session, scoring_run, criterion, [frontend_evidence, gate])
+
+    assert score is not None
+    assert score.value == 10.0
+
+
+def test_wrapped_command_without_a_known_tool_covers_nothing(db_session):
+    audit, scoring_run, criterion = _setup(db_session)
+    frontend_evidence = _stack_evidence(audit.id, "eslint", "web")
+    gate = _gate_result(
+        audit.id, "husky", [{"id": "bash", "files": "web/**/*.ts", "entry": "bash -c 'echo ok'"}]
+    )
+    db_session.add_all([frontend_evidence, gate])
+    db_session.commit()
+
+    score = normalize_precommit_gate(db_session, scoring_run, criterion, [frontend_evidence, gate])
+
+    assert score is not None
+    assert score.value == 0.0
+
+
+@pytest.mark.parametrize("hook_id", ["typecheck", "type-check", "backend-typecheck"])
+def test_tool_in_entry_wins_over_a_type_check_hook_name(db_session, hook_id):
+    audit, scoring_run, criterion = _setup(db_session)
+    backend_evidence = _stack_evidence(audit.id, "ruff-check", "backend")
+    frontend_evidence = _stack_evidence(audit.id, "eslint", "frontend")
+    gate = _gate_result(
+        audit.id,
+        "pre-commit",
+        [{"id": hook_id, "files": None, "name": hook_id, "entry": "uv run mypy src"}],
+    )
+    db_session.add_all([backend_evidence, frontend_evidence, gate])
+    db_session.commit()
+
+    normalize_precommit_gate(
+        db_session, scoring_run, criterion, [backend_evidence, frontend_evidence, gate]
+    )
+
+    descriptions = {
+        f.description
+        for f in db_session.exec(select(Finding).where(Finding.scoring_run_id == scoring_run.id))
+    }
+    assert "No pre-commit type-check hook covers backend" not in descriptions
+    assert "No pre-commit type-check hook covers frontend" in descriptions
+
+
+def test_type_check_script_filtered_to_backend_covers_backend(db_session):
+    audit, scoring_run, criterion = _setup(db_session)
+    backend_evidence = _stack_evidence(audit.id, "ruff-check", "backend")
+    frontend_evidence = _stack_evidence(audit.id, "eslint", "frontend")
+    gate = _gate_result(
+        audit.id,
+        "lefthook",
+        [{"id": "pnpm", "files": None, "entry": "pnpm --filter backend typecheck"}],
+    )
+    db_session.add_all([backend_evidence, frontend_evidence, gate])
+    db_session.commit()
+
+    normalize_precommit_gate(
+        db_session, scoring_run, criterion, [backend_evidence, frontend_evidence, gate]
+    )
+
+    descriptions = {
+        f.description
+        for f in db_session.exec(select(Finding).where(Finding.scoring_run_id == scoring_run.id))
+    }
+    assert "No pre-commit type-check hook covers backend" not in descriptions
+    assert "No pre-commit type-check hook covers frontend" in descriptions
