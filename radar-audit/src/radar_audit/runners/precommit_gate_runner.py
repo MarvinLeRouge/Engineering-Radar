@@ -91,7 +91,7 @@ class PreCommitGateRunner:
             for command in command_list:
                 tool_id = self._extract_tool_id(command)
                 if tool_id:
-                    entries.append({"id": tool_id, "files": pattern})
+                    entries.append({"id": tool_id, "files": pattern, "entry": command})
         return entries
 
     def _parse_lefthook(self, config_path: Path) -> list[dict[str, str | None]]:
@@ -106,7 +106,7 @@ class PreCommitGateRunner:
                 run_command = command_config.get("run")
                 tool_id = self._extract_tool_id(run_command) if run_command else None
                 if tool_id:
-                    entries.append({"id": tool_id, "files": None})
+                    entries.append({"id": tool_id, "files": None, "entry": run_command})
         return entries
 
     def _extract_tool_id(self, command: str) -> str | None:

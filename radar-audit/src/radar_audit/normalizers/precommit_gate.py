@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from radar_core.db import persisted_id
 from radar_core.enums import Confidence, FindingSeverity, FindingStatus, HumanVerdict
@@ -49,6 +50,12 @@ _HOOK_ID_CLASSIFICATION: dict[str, tuple[str, str]] = {
     "pint": ("lint", "backend"),
     "phpstan": ("type-check", "backend"),
 }
+
+# A package script run through a wrapper (`bash -c 'pnpm --filter web typecheck'`,
+# `npm run typecheck`): the script name is the portfolio's convention for tsc/vue-tsc.
+# Fallback only, after every tool keyword: a hook named "type-check" running mypy is
+# a backend mypy hook, not a frontend script.
+_SCRIPT_TYPE_CHECK_KEYWORDS = ("type-check", "typecheck")
 
 # Longest keyword first, so a hook id/name/entry containing both "ruff" and
 # "ruff-format" (e.g. a hook literally named "ruff-format-backend") resolves
@@ -168,7 +175,7 @@ def _classify_entry(entry: dict[str, str | None]) -> list[tuple[str, str]]:
         else _match_classification_keyword(hook_id, entry.get("name"), entry.get("entry"))
     )
     if keyword is None:
-        return []
+        return _classify_type_check_script(entry)
     validator_type, default_domain = _HOOK_ID_CLASSIFICATION[keyword]
     files = entry.get("files")
     if isinstance(files, str) and "backend" in files:
@@ -184,14 +191,30 @@ def _classify_entry(entry: dict[str, str | None]) -> list[tuple[str, str]]:
     return classified
 
 
+def _classify_type_check_script(entry: dict[str, str | None]) -> list[tuple[str, str]]:
+    values = (entry.get("id"), entry.get("name"), entry.get("entry"))
+    if _match_keyword(_SCRIPT_TYPE_CHECK_KEYWORDS, *values) is None:
+        return []
+    # No tool name to infer the domain from: the files glob or the command
+    # (`--filter backend`, `cd backend`) decides, frontend by default.
+    where = " ".join(
+        v.lower() for v in (entry.get("files"), entry.get("entry")) if isinstance(v, str)
+    )
+    return [("type-check", "backend" if "backend" in where else "frontend")]
+
+
 def _match_classification_keyword(*values: str | None) -> str | None:
+    return _match_keyword(_CLASSIFICATION_KEYWORDS_BY_LENGTH, *values)
+
+
+def _match_keyword(keywords: Sequence[str], *values: str | None) -> str | None:
     # A hook's real identity may live in its id (upstream-repo hooks, or a
     # local hook named after its tool), its name (local hooks only), or its
     # entry command (the one field guaranteed to name the real tool, per
     # finding #5's suggested fix) -- search all three at once rather than
     # requiring the match to land in any one specific field.
     haystack = " ".join(value.lower() for value in values if isinstance(value, str))
-    for keyword in _CLASSIFICATION_KEYWORDS_BY_LENGTH:
+    for keyword in keywords:
         if re.search(rf"(?<![a-z0-9]){re.escape(keyword)}(?![a-z0-9])", haystack):
             return keyword
     return None
