@@ -302,6 +302,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Read every workflow when scoring deployment automation (FIX-038)
 - *(audit)* Ignore framework-wired symbols in vulture dead-code scan (FIX-039)
 - *(audit)* Parse TypeScript and Vue files in the complexity scan (FIX-041)
+- *(audit)* Resolve container images from compose build contexts (FIX-040)
 
 ### 🚜 Refactor
 

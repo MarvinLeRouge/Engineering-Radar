@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
+
+import yaml
 
 from radar_audit.runner import RawToolOutput
 from radar_audit.runners.docker_support import run_docker_command
@@ -20,8 +23,10 @@ class TrivyImageRunner:
 
     Subproject-scoped so a monorepo with several container images (e.g. a
     separate backend/ and frontend/ image) gets each one scanned under its own
-    ToolResult, matched by that subproject's own directory name, rather than a
-    single ambiguous repo-wide lookup. Not tied to any particular stack: a
+    ToolResult, rather than a single ambiguous repo-wide lookup. The image is
+    the one the local compose file builds from the subproject's directory (the
+    Dockerfile's folder); without a compose build, it is matched by the
+    subproject's own directory name. Not tied to any particular stack: a
     Dockerfile/image isn't a language-specific artifact.
     """
 
@@ -120,12 +125,19 @@ class TrivyImageRunner:
         )
         lines = completed.stdout.splitlines()
 
-        # Assumes a first-level subproject: target_path's parent is the repo root
-        # (repo/backend) or an unrelated ancestor (for the repo-root subproject,
-        # where a compound match should never fire). Workspace members sit deeper
-        # (repo/apps/api), so their parent is not the repo: shortcut, to replace by
-        # compose-based resolution (FIX-040). Trying the compound key first
-        # resolves a nested subproject precisely
+        # The repository's local compose file is the source of truth when it builds
+        # images: a sub-project with no service building from its directory has no
+        # image, rather than borrowing an unrelated one by name.
+        compose_images = _compose_image_candidates(target_path)
+        if compose_images is not None:
+            for candidate in compose_images:
+                for line in lines:
+                    if _same_image(line.strip(), candidate):
+                        return line.strip()
+            return None
+
+        # No compose build: guess from directory names. Trying the compound key
+        # first resolves a nested subproject precisely
         # (e.g. "geochallenge-tracker-backend", not just "backend",
         # which would also match an unrelated repo's own "backend" image on
         # the same machine); falling back to the plain name preserves the
@@ -155,3 +167,77 @@ class TrivyImageRunner:
         return (
             repository == name or repository.endswith(f"-{name}") or repository.endswith(f"/{name}")
         )
+
+
+# Local development compose files only: production files pull registry images
+# that are not built on the auditing machine.
+_COMPOSE_FILENAMES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
+
+
+def _compose_image_candidates(target_path: Path) -> list[str] | None:
+    """Image names of the compose services built from target_path, best first.
+
+    None when the repository has no readable compose file building any image,
+    so the caller falls back to guessing from directory names.
+    """
+    repo_root = next(
+        (d for d in (target_path, *target_path.parents) if (d / ".git").exists()), None
+    )
+    if repo_root is None:
+        return None
+    compose_path = next(
+        (repo_root / n for n in _COMPOSE_FILENAMES if (repo_root / n).is_file()), None
+    )
+    if compose_path is None:
+        return None
+    try:
+        data = yaml.safe_load(compose_path.read_text())
+    except OSError, UnicodeDecodeError, yaml.YAMLError:
+        return None
+    services = data.get("services") if isinstance(data, dict) else None
+    if not isinstance(services, dict):
+        return None
+    built = {
+        name: service
+        for name, service in services.items()
+        if isinstance(service, dict) and service.get("build")
+    }
+    if not built:
+        return None
+
+    raw_project = data.get("name") if isinstance(data.get("name"), str) else repo_root.name
+    project = re.sub(r"[^a-z0-9_-]", "", raw_project.lower())
+    target = target_path.resolve()
+    own_name = target_path.name.lower()
+    matching = [
+        (name, service)
+        for name, service in built.items()
+        if _dockerfile_dir(repo_root, service["build"]) == target
+    ]
+    # Several services can share one Dockerfile (e.g. a dashboard built twice with
+    # different args): the one named after the directory is the canonical image.
+    matching.sort(key=lambda item: str(item[0]).lower() != own_name)
+    return [
+        # An interpolated tag (app:${TAG:-latest}) is unknown here: match on the name alone.
+        service["image"].split(":${", 1)[0]
+        if isinstance(service.get("image"), str)
+        else f"{project}-{name}".lower()
+        for name, service in matching
+    ]
+
+
+def _dockerfile_dir(repo_root: Path, build: Any) -> Path | None:
+    if isinstance(build, str):
+        build = {"context": build}
+    if not isinstance(build, dict):
+        return None
+    context = repo_root / str(build.get("context") or ".")
+    dockerfile = str(build.get("dockerfile") or "Dockerfile")
+    return (context / dockerfile).resolve().parent
+
+
+def _same_image(local: str, candidate: str) -> bool:
+    """Compare image references, ignoring the tag when the candidate names none."""
+    if ":" in candidate.rsplit("/", 1)[-1]:
+        return local.lower() == candidate.lower()
+    return local.rsplit(":", 1)[0].lower() == candidate.lower()
