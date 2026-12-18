@@ -133,6 +133,8 @@ npm run test:e2e
 - `radar-dashboard` runs Vitest with an 85% coverage gate and blocks the PR on failure.
 - `radar-dashboard` (e2e) runs the Playwright suite and blocks the PR on failure; the HTML report is uploaded as an artifact when it fails.
 
+On a pull request, a first `changed parts` job reads the diff and each job above runs only when its part changed: a change to `radar-core`, `uv.lock`, the root `pyproject.toml` or the workflow reruns every Python part, a `radar-api` change also reruns the e2e suite, and a docs-only change runs none of them. Pushes to `main` always run everything, since the deployment waits for that run.
+
 ## Code quality gates
 
 Pre-commit hooks (`.pre-commit-config.yaml`) run on every commit:

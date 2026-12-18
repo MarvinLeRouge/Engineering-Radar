@@ -200,5 +200,6 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] CI-004 - Raise the coverage floor from 80% to 85% (gates and docs)
 - [x] CI-005 - Scan staged changes for secrets with gitleaks in the pre-commit hook
 - [x] CI-006 - radar-audit fast tests run in parallel (pytest-xdist, one worker per runner core): the job held every pull request for about 8.5 minutes
+- [x] CI-007 - Path-filtered CI jobs: on a pull request each job runs only when its part changed (radar-core, the lockfile and the workflow rerun every Python part), so a radar-api or dashboard change no longer waits for the radar-audit suite; pushes to main still run everything
 - [x] DOCS-015 - Refresh stale docs: Node 26 in CONTRIBUTING, Python inventory note in the system design
 - [x] CHORE-017 - Standard pull request template and PR title rule in CONTRIBUTING
