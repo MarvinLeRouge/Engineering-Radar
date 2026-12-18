@@ -33,6 +33,13 @@ _PHP_ENV_FORMATTER = re.compile(
     r"^LOG_\w*FORMATTER\s*=.*\b(?:JsonFormatter|LogstashFormatter)\b", re.MULTILINE
 )
 _PHP_CONFIG_EXTENSIONS = frozenset({".php", ".example"})
+# Fastify ships pino but leaves it off by default: the app must enable it, with a
+# `logger` option other than `false` or its own pino `loggerInstance` (Fastify 5).
+_FASTIFY_IMPORT = re.compile(r"""(?:from\s+|require\(\s*)['"]fastify['"]""")
+_FASTIFY_LOGGER_ENABLED = re.compile(r"\b(?:logger\s*:\s*(?!false\b)\S|loggerInstance\s*:)")
+_JS_SOURCE_EXTENSIONS = frozenset({".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"})
+_TEST_DIRNAMES = frozenset({"test", "tests", "__tests__"})
+_TEST_FILE = re.compile(r"\.(?:test|spec)\.[cm]?[jt]s$")
 _STRUCTURED_VALUE = 10.0
 _NOT_DETECTED_VALUE = 4.0
 
@@ -52,6 +59,7 @@ def normalize_structured_logging(
         bool(python_dependency_names(candidate_dirs) & _PYTHON_PACKAGES)
         or bool(npm_dependency_names(candidate_dirs) & _JS_PACKAGES)
         or _has_php_json_formatter(target_path)
+        or _has_fastify_logger(candidate_dirs)
     )
     if not detected:
         add_repo_level_finding(
@@ -61,7 +69,8 @@ def normalize_structured_logging(
             FindingSeverity.LOW,
             "No structured logging library detected in any subproject",
             "Log through a structured logging library (structlog or python-json-logger for "
-            "Python, pino or winston for JavaScript, a Monolog JsonFormatter for PHP) "
+            "Python, pino or winston for JavaScript, or Fastify's own logger enabled, a "
+            "Monolog JsonFormatter for PHP) "
             "instead of bare print/console.log.",
             "no-structured-logging-library",
         )
@@ -89,4 +98,21 @@ def _has_php_json_formatter(target_path: Path) -> bool:
             continue
         if pattern.search(text):
             return True
+    return False
+
+
+def _has_fastify_logger(candidate_dirs: list[Path]) -> bool:
+    for directory in candidate_dirs:
+        if "fastify" not in npm_dependency_names([directory]):
+            continue
+        for file_path in iter_source_files(directory, _JS_SOURCE_EXTENSIONS):
+            relative_parts = file_path.relative_to(directory).parts
+            if _TEST_DIRNAMES.intersection(relative_parts) or _TEST_FILE.search(file_path.name):
+                continue
+            try:
+                text = file_path.read_text(encoding="utf-8")
+            except OSError, UnicodeDecodeError:
+                continue
+            if _FASTIFY_IMPORT.search(text) and _FASTIFY_LOGGER_ENABLED.search(text):
+                return True
     return False
