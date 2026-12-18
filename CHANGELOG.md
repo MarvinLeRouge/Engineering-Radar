@@ -181,6 +181,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - Track CVE fix availability in container image scoring and risk (FEAT-057)
 - *(audit)* Discover JS workspace members as sub-projects (FEAT-058)
 - *(audit)* Run and score several repositories in one batch (FEAT-059)
+- *(api)* Sort the repository list by name (FEAT-060)
 
 ### 🐛 Bug Fixes
 

@@ -68,6 +68,20 @@ def test_list_repositories_returns_global_score_when_scored(client, db_session):
     assert body[0]["global_score"] == 7.5
 
 
+def test_list_repositories_is_sorted_by_name_ignoring_case(client, db_session):
+    for name in ["Summit-Stats", "engineering-radar", "HexaRot", "GeoChallenge-Tracker"]:
+        _make_repository(db_session, name)
+
+    response = client.get("/repositories")
+
+    assert [repo["name"] for repo in response.json()] == [
+        "engineering-radar",
+        "GeoChallenge-Tracker",
+        "HexaRot",
+        "Summit-Stats",
+    ]
+
+
 def test_get_repository_returns_404_when_missing(client):
     response = client.get("/repositories/999")
 
