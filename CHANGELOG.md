@@ -309,6 +309,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Give JS and PHP test suites the pytest timeout (FIX-043)
 - *(audit)* Count Fastify's enabled logger as structured logging (FIX-044)
 - *(audit)* Find knip entry points of Node backends and libraries (FIX-045)
+- *(audit)* Skip Express SAST rules outside Express (FIX-046)
 
 ### 🚜 Refactor
 
