@@ -150,6 +150,7 @@ def test_reports_missing_binary_as_unusable(tmp_path):
 def test_reports_tool_identity():
     runner = VitestRunner()
 
+    assert runner.timeout_s == 900
     assert runner.tool_name == "vitest"
     assert runner.scope == "subproject"
     assert runner.supported_stacks == frozenset({"javascript"})
