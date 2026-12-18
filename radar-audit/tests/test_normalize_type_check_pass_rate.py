@@ -191,3 +191,40 @@ def test_file_whose_findings_are_all_false_positives_counts_as_clean_mypy(db_ses
     score = rescore_after_dismissing(db_session, normalize_type_check_pass_rate, lambda f: True)
 
     assert score.value == 10.0
+
+
+def _tsc_result(audit, exit_code, diagnostics):
+    return ToolResult(
+        audit_id=audit.id,
+        tool_name="tsc",
+        tool_version="7.1.2",
+        subproject_path="frontend",
+        command="stub",
+        raw_output={"diagnostics": diagnostics, "total_files": 2},
+        exit_code=exit_code,
+        duration_ms=10,
+    )
+
+
+def test_tsc_7_exit_code_2_with_diagnostics_is_scored(db_session):
+    # TypeScript 7 exits 2 on plain type errors, where TypeScript 6 exited 1.
+    audit, scoring_run, criterion = _setup(db_session)
+    diagnostic = {"file": "a.ts", "line": 1, "column": 1, "code": "TS2345", "message": "m"}
+    tool_result = _tsc_result(audit, 2, [diagnostic])
+    db_session.add(tool_result)
+    db_session.commit()
+
+    score = normalize_type_check_pass_rate(db_session, scoring_run, criterion, [tool_result])
+
+    assert score is not None
+    assert score.value == 5.0
+
+
+def test_tsc_exit_code_2_without_diagnostics_is_not_scored(db_session):
+    # A tsc crash (TS5033: cannot write tsbuildinfo) exits 2 and reports no type error.
+    audit, scoring_run, criterion = _setup(db_session)
+    tool_result = _tsc_result(audit, 2, [])
+    db_session.add(tool_result)
+    db_session.commit()
+
+    assert normalize_type_check_pass_rate(db_session, scoring_run, criterion, [tool_result]) is None

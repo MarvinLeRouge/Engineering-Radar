@@ -49,7 +49,7 @@ def test_reports_a_type_error(tmp_path):
     runner = TypeScriptRunner()
     result = runner.run(repo_path, exclude_paths=[])
 
-    assert result.exit_code == 1
+    assert result.exit_code in (1, 2)  # TypeScript 7 exits 2 on type errors, 6 exited 1
     assert len(result.raw_output["diagnostics"]) >= 1
 
 

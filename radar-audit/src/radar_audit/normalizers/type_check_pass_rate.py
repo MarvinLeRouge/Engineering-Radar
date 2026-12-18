@@ -24,12 +24,19 @@ def normalize_type_check_pass_rate(
     tool_results: list[ToolResult],
 ) -> Score | None:
     """Score type-check pass rate from mypy, tsc and phpstan results across covered files."""
-    relevant = [
-        r
-        for r in tool_results
-        if r.tool_name in _RELEVANT_TOOLS and r.exit_code in _USABLE_EXIT_CODES
-    ]
+    relevant = [r for r in tool_results if r.tool_name in _RELEVANT_TOOLS and _is_usable(r)]
     return score_pass_rate(session, scoring_run, criterion, relevant, _score_files)
+
+
+def _is_usable(tool_result: ToolResult) -> bool:
+    if tool_result.exit_code in _USABLE_EXIT_CODES:
+        return True
+    # TypeScript 7 exits 2 on type errors; a 2 without any parsed error is a tsc crash.
+    return (
+        tool_result.tool_name == "tsc"
+        and tool_result.exit_code == 2
+        and bool(tool_result.raw_output.get("diagnostics"))
+    )
 
 
 def _score_files(
