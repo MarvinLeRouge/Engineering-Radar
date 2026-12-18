@@ -115,7 +115,7 @@ uv run --package radar-online pytest radar-online/tests --cov=radar_online
 cd radar-dashboard && npm run test:coverage
 ```
 
-Certains tests `radar-audit` sont marqués `slow` (vrais téléchargements `npx`/`composer` nécessitant un accès réseau et, pour les runners PHP, une chaîne d'outils PHP/Composer locale). Lancer `pytest -m "not slow"` pour les ignorer localement ; la CI les exécute dans un job séparé, non bloquant (voir ci-dessous).
+Certains tests `radar-audit` sont marqués `slow` (vrais téléchargements `npx`/`composer` nécessitant un accès réseau et, pour les runners PHP, une chaîne d'outils PHP/Composer locale). Lancer `pytest -m "not slow"` pour les ignorer localement ; la CI les exécute dans un job séparé, non bloquant (voir ci-dessous). Ajouter `-n auto` (pytest-xdist) pour répartir la suite `radar-audit` sur tous les cœurs, comme la CI.
 
 Les tests end-to-end (Playwright) pilotent le dashboard compilé contre un vrai `radar-api`, sur une base SQLite jetable remplie par `scripts/seed_e2e_db.py`, avec leur propre clé d'API de test et leurs propres ports (8020, 4180) : ils ne touchent jamais `radar.db`, le `.env` ni les services en cours. Télécharger le navigateur une fois, puis les lancer :
 
