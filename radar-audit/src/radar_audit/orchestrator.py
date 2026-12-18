@@ -330,6 +330,7 @@ def _relative_subproject_path(target_path: Path, repository_path: Path) -> str:
 def _run_tool_safely(
     runner: ToolRunner, target_path: Path, exclude_paths: list[Path]
 ) -> RawToolOutput:
+    start = time.monotonic()
     try:
         return runner.run(target_path, exclude_paths)
     except Exception as exc:  # noqa: BLE001 - a tool crash must persist as evidence, never abort the audit
@@ -338,5 +339,6 @@ def _run_tool_safely(
             command=f"{runner.tool_name} (crashed)",
             raw_output={"error": str(exc)},
             exit_code=_CRASHED_EXIT_CODE,
-            duration_ms=0,
+            # The time spent before the crash (a whole timeout, for one) is real audit time.
+            duration_ms=int((time.monotonic() - start) * 1000),
         )

@@ -1,4 +1,5 @@
 import subprocess
+import time
 
 from radar_audit.cli import DEFAULT_RUNNERS
 from radar_audit.config import PortfolioConfig
@@ -128,6 +129,7 @@ class _AlwaysCrashesRunner:
     timeout_s = 10
 
     def run(self, target_path, exclude_paths):
+        time.sleep(0.05)
         raise RuntimeError("boom")
 
 
@@ -234,6 +236,7 @@ def test_execute_audit_continues_past_a_crashing_runner(db_session, tmp_path):
     crashed = next(r for r in results if r.tool_name == "crashes-runner")
     assert crashed.exit_code != 0
     assert "boom" in crashed.raw_output["error"]
+    assert crashed.duration_ms >= 50
 
     succeeded = next(r for r in results if r.tool_name == "stub-runner")
     assert succeeded.exit_code == 0

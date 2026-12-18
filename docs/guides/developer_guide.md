@@ -102,7 +102,7 @@ uv run radar-audit report some-repo
 uv run radar-audit audit some-repo other-repo
 ```
 
-An audit runs each repository's own test suite with its dependencies installed (from `uv.lock` for a uv project, in a scratch environment that leaves the repository untouched; otherwise from `requirements*.txt`). Plan for the suite's real duration: pytest may run up to 15 minutes per subproject (Engineering-Radar's own radar-audit suite takes about 10).
+An audit runs each repository's own test suite with its dependencies installed (from `uv.lock` for a uv project, in a scratch environment that leaves the repository untouched; otherwise from `requirements*.txt`). Plan for the suite's real duration: pytest, vitest and Pest may each run up to 15 minutes per subproject (Engineering-Radar's own radar-audit suite takes about 10).
 
 ## Tests
 

@@ -27,7 +27,8 @@ class PestRunner:
     tool_version = "1.0.0"
     supported_stacks: frozenset[str] = frozenset({"php"})
     scope: Literal["repo", "subproject"] = "subproject"
-    timeout_s = 120
+    # A whole test suite runs here, as with pytest: a real backend suite takes minutes.
+    timeout_s = 900
 
     def run(self, target_path: Path, exclude_paths: list[Path]) -> RawToolOutput:
         """Runs the target's local Pest with JUnit and Clover reports, then parses both."""
