@@ -9,8 +9,8 @@ from sqlmodel import select
 from tests.finding_helpers import rescore_after_dismissing
 
 
-def _make_scoring_run_and_criterion(db_session):
-    repo = Repository(name="repo", path="/tmp/repo")
+def _make_scoring_run_and_criterion(db_session, repo_path="/tmp/repo"):
+    repo = Repository(name="repo", path=str(repo_path))
     db_session.add(repo)
     db_session.commit()
     db_session.refresh(repo)
@@ -251,5 +251,74 @@ def test_false_positive_no_longer_weighs_on_the_score(db_session):
     score = rescore_after_dismissing(
         db_session, normalize_sast_findings, lambda f: f.severity == "HIGH"
     )
+
+    assert score.value == 6.0
+
+
+def _express_rule_result(path):
+    return {
+        "check_id": "javascript.express.security.audit.xss.direct-response-write",
+        "path": path,
+        "start": {"line": 1},
+        "extra": {"severity": "WARNING", "message": "m"},
+    }
+
+
+def _workspace(tmp_path):
+    """A Fastify API member, an Express service member, and e2e specs under the root."""
+    (tmp_path / "package.json").write_text('{"devDependencies": {"@playwright/test": "1"}}')
+    for member, dependency in [("apps/api", "fastify"), ("apps/legacy", "express")]:
+        (tmp_path / member / "src" / "routes").mkdir(parents=True)
+        (tmp_path / member / "package.json").write_text(
+            f'{{"dependencies": {{"{dependency}": "1"}}}}'
+        )
+    return tmp_path
+
+
+def test_express_rules_are_dropped_where_express_is_not_a_dependency(db_session, tmp_path):
+    repo = _workspace(tmp_path)
+    audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session, repo)
+    tool_result = _make_tool_result(
+        db_session,
+        audit,
+        {
+            "results": [
+                _express_rule_result("apps/api/src/routes/puzzles.ts"),
+                _express_rule_result("e2e/puzzles.spec.ts"),
+            ]
+        },
+    )
+
+    score = normalize_sast_findings(db_session, scoring_run, criterion, [tool_result])
+
+    assert score.value == 10.0
+    assert db_session.exec(select(Finding)).all() == []
+
+
+def test_express_rules_stay_where_express_is_a_dependency(db_session, tmp_path):
+    repo = _workspace(tmp_path)
+    audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session, repo)
+    tool_result = _make_tool_result(
+        db_session,
+        audit,
+        {"results": [_express_rule_result("apps/legacy/src/routes/users.ts")]},
+    )
+
+    score = normalize_sast_findings(db_session, scoring_run, criterion, [tool_result])
+
+    assert score.value == 6.0
+    assert [f.file for f in db_session.exec(select(Finding)).all()] == [
+        "apps/legacy/src/routes/users.ts"
+    ]
+
+
+def test_other_rules_are_kept_outside_express_sub_projects(db_session, tmp_path):
+    repo = _workspace(tmp_path)
+    audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session, repo)
+    result = _express_rule_result("apps/api/src/routes/puzzles.ts")
+    result["check_id"] = "javascript.lang.security.audit.detect-non-literal-regexp"
+    tool_result = _make_tool_result(db_session, audit, {"results": [result]})
+
+    score = normalize_sast_findings(db_session, scoring_run, criterion, [tool_result])
 
     assert score.value == 6.0

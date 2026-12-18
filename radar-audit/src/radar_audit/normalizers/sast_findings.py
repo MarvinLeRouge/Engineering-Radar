@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from radar_core.db import persisted_id
 from radar_core.enums import Confidence, FindingSeverity, FindingStatus, HumanVerdict
 from radar_core.finding_fingerprint import compute_fingerprint
@@ -13,8 +15,10 @@ from sqlmodel import Session
 
 from radar_audit.normalizers.shared import (
     add_finding_with_recommendation,
+    get_repository_path,
     has_success_payload,
     is_dismissed,
+    npm_dependency_names,
     save_criterion_score,
 )
 
@@ -32,6 +36,9 @@ _SEVERITY_ENUM = {
 # config has no native CRITICAL tier, so that row is never actually reached here.
 _BAND_VALUE = {"NONE": 10.0, "LOW": 6.0, "MEDIUM": 6.0, "HIGH": 4.0, "CRITICAL": 2.0}
 _SEVERITY_RANK = {"NONE": 0, "LOW": 1, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
+# `--config auto` runs Express rules on any JS file: `reply.send(...)` in a Fastify app
+# reads as Express's `res.send`. They only apply where the code depends on express.
+_EXPRESS_RULE_PREFIX = "javascript.express."
 
 
 def normalize_sast_findings(
@@ -49,9 +56,14 @@ def normalize_sast_findings(
     if not relevant:
         return None
 
+    repo_path = get_repository_path(session, scoring_run)
     worst = "NONE"
     for tool_result in relevant:
         for result in tool_result.raw_output["results"]:
+            if result["check_id"].startswith(_EXPRESS_RULE_PREFIX) and not _uses_express(
+                repo_path, result["path"]
+            ):
+                continue
             raw_severity = result["extra"]["severity"]
             severity = _RAW_SEVERITY_MAP.get(raw_severity, "MEDIUM")
             resolved_severity = _SEVERITY_ENUM.get(severity, FindingSeverity.MEDIUM)
@@ -88,3 +100,13 @@ def normalize_sast_findings(
     return save_criterion_score(
         session, scoring_run, criterion, _BAND_VALUE[worst], Confidence.HIGH
     )
+
+
+def _uses_express(repo_path: Path, file: str) -> bool:
+    """Whether the package.json nearest to `file` (within the repository) declares express."""
+    directory = (repo_path / file).parent
+    while directory != repo_path and not (directory / "package.json").is_file():
+        if repo_path not in directory.parents:
+            return True  # outside the repository: keep the finding rather than guess
+        directory = directory.parent
+    return "express" in npm_dependency_names([directory])
