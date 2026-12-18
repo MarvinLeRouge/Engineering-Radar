@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -13,7 +12,7 @@ import defusedxml.ElementTree as ET
 
 from radar_audit.runner import RawToolOutput
 from radar_audit.runners.junit import no_report_output, parse_junit
-from radar_audit.runners.shared import tool_output
+from radar_audit.runners.shared import run_in_process_group, tool_output
 
 if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
@@ -52,15 +51,7 @@ class PytestCoverageRunner:
 
             start = time.monotonic()
             try:
-                completed = subprocess.run(
-                    command,
-                    cwd=target_path,
-                    capture_output=True,
-                    stdin=subprocess.DEVNULL,
-                    text=True,
-                    timeout=self.timeout_s,
-                    env=env,
-                )
+                completed = run_in_process_group(command, self.timeout_s, cwd=target_path, env=env)
             except FileNotFoundError, OSError:
                 # target_path doesn't exist or is inaccessible; treat as "no tests"
                 duration_ms = int((time.monotonic() - start) * 1000)

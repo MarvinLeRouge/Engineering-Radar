@@ -310,6 +310,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Count Fastify's enabled logger as structured logging (FIX-044)
 - *(audit)* Find knip entry points of Node backends and libraries (FIX-045)
 - *(audit)* Skip Express SAST rules outside Express (FIX-046)
+- *(audit)* Kill the whole process group when a tool times out (FIX-047)
 
 ### 🚜 Refactor
 

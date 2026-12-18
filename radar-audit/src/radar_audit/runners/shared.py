@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 import re
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -68,15 +71,37 @@ def run_timed(
     stdin is empty, not the terminal: npx would otherwise wait on its install prompt.
     """
     start = time.monotonic()
-    completed = subprocess.run(
+    completed = run_in_process_group(command, timeout_s, cwd=cwd)
+    return completed, int((time.monotonic() - start) * 1000)
+
+
+def run_in_process_group(
+    command: list[str], timeout_s: int, cwd: Path | None = None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    """`subprocess.run` with captured text output, killing the whole process group on timeout.
+
+    A test runner's workers (vitest, Pest, pytest-xdist) outlive a killed parent and keep
+    its pipes open, so `subprocess.run` would wait for them well past the timeout.
+    Raises `subprocess.TimeoutExpired` like `subprocess.run`.
+    """
+    with subprocess.Popen(
         command,
         cwd=cwd,
-        capture_output=True,
+        env=env,
         stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=timeout_s,
-    )
-    return completed, int((time.monotonic() - start) * 1000)
+        start_new_session=True,
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            raise
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def raw_fallback(completed: subprocess.CompletedProcess[str]) -> dict[str, object]:
