@@ -218,7 +218,7 @@ def list_repositories(
     session: Session = Depends(get_db_session),  # noqa: B008
 ) -> list[RepositoryRead]:
     """Return every registered repository with its latest global score and audit status."""
-    repositories = session.exec(select(Repository)).all()
+    repositories = session.exec(select(Repository).order_by(func.lower(Repository.name))).all()
     return [_to_repository_read(session, repo) for repo in repositories]
 
 
