@@ -307,6 +307,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Resolve container images from compose build contexts (FIX-040)
 - *(audit)* Count wrapped type-check commands in the pre-commit gate (FIX-042)
 - *(audit)* Give JS and PHP test suites the pytest timeout (FIX-043)
+- *(audit)* Count Fastify's enabled logger as structured logging (FIX-044)
 
 ### 🚜 Refactor
 

@@ -1,3 +1,4 @@
+import pytest
 from radar_audit.normalizers.shared import get_criterion, get_or_create_scoring_run
 from radar_audit.normalizers.structured_logging import normalize_structured_logging
 from radar_audit.taxonomy.seed import seed_taxonomy
@@ -171,6 +172,78 @@ def test_php_json_formatter_commented_out_in_env_template_scores_four(db_session
     _write(
         tmp_path / ".env.example",
         "# LOG_STDERR_FORMATTER=Monolog\\Formatter\\JsonFormatter\n",
+    )
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+
+    score = normalize_structured_logging(db_session, scoring_run, criterion, [])
+
+    assert score.value == 4.0
+
+
+def _fastify_app(repo_path, source, *, path="apps/api/src/app.ts", dependency="fastify"):
+    api = repo_path / "apps" / "api"
+    api.mkdir(parents=True)
+    (repo_path / "package.json").write_text('{"workspaces": ["apps/*"]}')
+    (api / "package.json").write_text(f'{{"dependencies": {{"{dependency}": "^5.0.0"}}}}')
+    file_path = repo_path / path
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    file_path.write_text(source)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        "{ logger: true }",
+        "{ logger: env.NODE_ENV !== 'test' }",
+        "{ logger: { level: 'info' } }",
+        "{ loggerInstance: pino() }",
+    ],
+)
+def test_fastify_app_with_its_logger_enabled_scores_ten(db_session, tmp_path, options):
+    _fastify_app(tmp_path, f"import Fastify from 'fastify';\nconst app = Fastify({options});\n")
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+
+    score = normalize_structured_logging(db_session, scoring_run, criterion, [])
+
+    assert score.value == 10.0
+    assert no_findings(db_session, criterion)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import Fastify from 'fastify';\nexport const app = Fastify({ logger: false });\n",
+        "const Fastify = require('fastify');\nmodule.exports = Fastify();\n",
+        "import express from 'express';\nconst app = express({ logger: true });\n",
+    ],
+)
+def test_fastify_logger_left_off_or_no_fastify_import_scores_four(db_session, tmp_path, source):
+    _fastify_app(tmp_path, source)
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+
+    score = normalize_structured_logging(db_session, scoring_run, criterion, [])
+
+    assert score.value == 4.0
+
+
+def test_fastify_logger_only_in_a_test_file_does_not_count(db_session, tmp_path):
+    _fastify_app(
+        tmp_path,
+        "import Fastify from 'fastify';\nconst app = Fastify({ logger: true });\n",
+        path="apps/api/tests/app.test.ts",
+    )
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+
+    score = normalize_structured_logging(db_session, scoring_run, criterion, [])
+
+    assert score.value == 4.0
+
+
+def test_fastify_logger_without_the_fastify_dependency_does_not_count(db_session, tmp_path):
+    _fastify_app(
+        tmp_path,
+        "import Fastify from 'fastify';\nconst app = Fastify({ logger: true });\n",
+        dependency="express",
     )
     scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
 
