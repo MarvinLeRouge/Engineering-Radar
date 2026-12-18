@@ -308,6 +308,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Count wrapped type-check commands in the pre-commit gate (FIX-042)
 - *(audit)* Give JS and PHP test suites the pytest timeout (FIX-043)
 - *(audit)* Count Fastify's enabled logger as structured logging (FIX-044)
+- *(audit)* Find knip entry points of Node backends and libraries (FIX-045)
 
 ### 🚜 Refactor
 
