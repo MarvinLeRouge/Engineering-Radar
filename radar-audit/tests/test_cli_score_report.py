@@ -100,3 +100,18 @@ def test_report_command_writes_markdown_to_output_dir(tmp_path, monkeypatch):
     written = output_dir / "sample-repo" / "latest.md"
     assert written.exists()
     assert "# Report: sample-repo" in written.read_text()
+
+
+def test_score_batch_goes_on_after_a_repository_without_audit(tmp_path, monkeypatch):
+    repo_path = tmp_path / "repos" / "sample-repo"
+    init_git_repo(repo_path, files={"DESIGN.md": "\n".join(f"line {i}" for i in range(40)) + "\n"})
+    config_path = _write_config(tmp_path, tmp_path / "repos", ["sample-repo"])
+    _migrate(tmp_path / "test.db", monkeypatch)
+    assert runner.invoke(app, ["run", "sample-repo", "--config", str(config_path)]).exit_code == 0
+
+    result = runner.invoke(app, ["score", "never-audited", "sample-repo"])
+
+    assert result.exit_code == 1
+    assert "Error: never-audited:" in result.stderr
+    assert "sample-repo: score " in result.stdout
+    assert "sample-repo: score failed" not in result.stdout

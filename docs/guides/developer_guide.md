@@ -78,6 +78,8 @@ Run a real audit (writes results to the database, requires `RADAR_DATABASE_URL`)
 
 ```bash
 uv run radar-audit run some-repo
+# several repositories, one after the other:
+uv run radar-audit run some-repo other-repo
 # or, for every repository listed in portfolio.yaml:
 uv run radar-audit run --all
 ```
@@ -92,6 +94,12 @@ uv run radar-audit score some-repo
 # render the latest scoring run as Markdown, in radar-audit/reports/some-repo/latest.md (git-ignored)
 # by default, or under --output-dir:
 uv run radar-audit report some-repo
+```
+
+`audit` chains both on a list of repositories: every run first, then every score (a repository whose run failed is not scored):
+
+```bash
+uv run radar-audit audit some-repo other-repo
 ```
 
 An audit runs each repository's own test suite with its dependencies installed (from `uv.lock` for a uv project, in a scratch environment that leaves the repository untouched; otherwise from `requirements*.txt`). Plan for the suite's real duration: pytest may run up to 15 minutes per subproject (Engineering-Radar's own radar-audit suite takes about 10).

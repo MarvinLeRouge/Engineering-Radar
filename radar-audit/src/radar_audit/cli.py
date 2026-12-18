@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from subprocess import CalledProcessError
 
@@ -11,8 +14,9 @@ import typer
 from radar_core.db import get_engine, get_session
 from radar_core.observability import configure_logging, init_error_tracking
 from radar_core.publishing import PublishError, publish_scoring_run
+from sqlmodel import Session
 
-from radar_audit.config import PortfolioConfigError, load_portfolio_config
+from radar_audit.config import PortfolioConfig, PortfolioConfigError, load_portfolio_config
 from radar_audit.orchestrator import AuditPlan, execute_audit, plan_audit, planned_runs
 from radar_audit.report import (
     NoScoringRunFoundError,
@@ -129,6 +133,14 @@ _EXPECTED_ERRORS = (
     PublishError,
 )
 
+# Failures that belong to one repository: the batch reports them and moves on.
+_BATCH_ERRORS = (
+    FileNotFoundError,
+    CalledProcessError,
+    RepositoryNotFoundError,
+    NoAuditFoundError,
+)
+
 
 @app.callback(invoke_without_command=True)
 def main() -> None:
@@ -136,45 +148,148 @@ def main() -> None:
     pass
 
 
+_REPO_NAMES_ARGUMENT = typer.Argument(None, help="Repository names from portfolio.yaml")
+_ALL_OPTION = typer.Option(False, "--all", help="Every repository in portfolio.yaml")
+_CONFIG_OPTION = typer.Option(DEFAULT_PORTFOLIO_YAML, "--config", help="Path to portfolio.yaml")
+
+
 @app.command()
 def run(
-    repo_name: str | None = typer.Argument(None, help="Repository name from portfolio.yaml"),
-    all_repos: bool = typer.Option(False, "--all", help="Audit every repository in portfolio.yaml"),
+    repo_names: list[str] | None = _REPO_NAMES_ARGUMENT,
+    all_repos: bool = _ALL_OPTION,
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print the audit plan without executing anything"
     ),
-    config_path: Path = typer.Option(  # noqa: B008
-        DEFAULT_PORTFOLIO_YAML, "--config", help="Path to portfolio.yaml"
-    ),
+    config_path: Path = _CONFIG_OPTION,
 ) -> None:
-    """Run the tool audits for one or all repositories, or print the plan with --dry-run."""
-    if not all_repos and repo_name is None:
-        raise typer.BadParameter("Provide a repository name or use --all")
+    """Run the tool audits of the given repositories in turn, or print the plans with --dry-run."""
+    _batch(repo_names, all_repos, config_path, dry_run, do_run=True, do_score=False)
+
+
+@app.command()
+def score(
+    repo_names: list[str] | None = _REPO_NAMES_ARGUMENT,
+    all_repos: bool = _ALL_OPTION,
+    config_path: Path = _CONFIG_OPTION,
+) -> None:
+    """Compute and persist the scoring run of each given repository's latest audit, in turn."""
+    _batch(repo_names, all_repos, config_path, False, do_run=False, do_score=True)
+
+
+@app.command()
+def audit(
+    repo_names: list[str] | None = _REPO_NAMES_ARGUMENT,
+    all_repos: bool = _ALL_OPTION,
+    dry_run: bool = typer.Option(False, "--dry-run", help="Print the audit plans, score nothing"),
+    config_path: Path = _CONFIG_OPTION,
+) -> None:
+    """Run every given repository's audit, then score each one whose run succeeded."""
+    _batch(repo_names, all_repos, config_path, dry_run, do_run=True, do_score=True)
+
+
+def _batch(
+    repo_names: list[str] | None,
+    all_repos: bool,
+    config_path: Path,
+    dry_run: bool,
+    *,
+    do_run: bool,
+    do_score: bool,
+) -> None:
+    if all_repos == bool(repo_names):
+        raise typer.BadParameter("Provide repository names or use --all, not both")
 
     try:
-        config = load_portfolio_config(config_path)
-        if all_repos:
-            repo_names = config.repositories
+        if do_run or all_repos:
+            config = load_portfolio_config(config_path)
+            names = _resolve_repo_names(config, repo_names or [], all_repos)
         else:
-            assert repo_name is not None  # Guaranteed by the check above
-            repo_names = [repo_name]
+            # Scoring only reads the database: a repository audited earlier is scored
+            # even if portfolio.yaml no longer lists it (an unknown name fails per repository).
+            names = list(dict.fromkeys(repo_names or []))
 
         if dry_run:
-            for name in repo_names:
+            for name in names:
                 _print_plan(plan_audit(config, name))
             return
 
         engine = get_engine(_database_url())
         session = get_session(engine)
         try:
-            for name in repo_names:
-                execute_audit(session, config, name, DEFAULT_RUNNERS)
+            outcomes = {name: _RepoOutcome(score_requested=do_score) for name in names}
+            if do_run:
+                for name in names:
+                    audited = _attempt(
+                        session,
+                        name,
+                        partial(execute_audit, session, config, name, DEFAULT_RUNNERS),
+                    )
+                    outcomes[name].run = audited is not None
+            if do_score:
+                for name in names:
+                    if outcomes[name].run is False:
+                        continue
+                    scoring_run = _attempt(session, name, partial(score_repository, session, name))
+                    outcomes[name].score = scoring_run is not None
+                    if scoring_run is not None:
+                        outcomes[name].global_score = scoring_run.global_score
         finally:
             session.close()
             engine.dispose()
     except _EXPECTED_ERRORS as exc:
         typer.secho(f"Error: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from exc
+
+    if len(names) > 1:
+        for name, outcome in outcomes.items():
+            typer.echo(f"{name}: {outcome.summary()}")
+    if any(outcome.failed for outcome in outcomes.values()):
+        raise typer.Exit(1)
+
+
+def _resolve_repo_names(
+    config: PortfolioConfig, repo_names: list[str], all_repos: bool
+) -> list[str]:
+    if all_repos:
+        return list(config.repositories)
+    names = list(dict.fromkeys(repo_names))
+    unknown = [name for name in names if name not in config.repositories]
+    if unknown:
+        raise PortfolioConfigError(f"Not listed in portfolio.yaml: {', '.join(unknown)}")
+    return names
+
+
+@dataclass
+class _RepoOutcome:
+    score_requested: bool
+    run: bool | None = None
+    score: bool | None = None
+    global_score: float | None = None
+
+    @property
+    def failed(self) -> bool:
+        return self.run is False or self.score is False
+
+    def summary(self) -> str:
+        parts = []
+        if self.run is not None:
+            parts.append(f"run {'ok' if self.run else 'failed'}")
+        if self.score is not None:
+            score_text = f"{self.global_score:.2f}" if self.global_score is not None else "ok"
+            parts.append(f"score {score_text if self.score else 'failed'}")
+        elif self.run is False and self.score_requested:
+            parts.append("not scored")
+        return ", ".join(parts)
+
+
+def _attempt[T](session: Session, repo_name: str, step: Callable[[], T]) -> T | None:
+    """Run one repository's step; an expected failure is reported and the batch goes on."""
+    try:
+        return step()
+    except _BATCH_ERRORS as exc:
+        session.rollback()
+        typer.secho(f"Error: {repo_name}: {exc}", err=True, fg=typer.colors.RED)
+        return None
 
 
 def _print_plan(plan: AuditPlan) -> None:
@@ -185,24 +300,6 @@ def _print_plan(plan: AuditPlan) -> None:
         typer.echo(f"  subproject: {subproject.path} [{subproject.stack}]")
     for run in planned_runs(plan, DEFAULT_RUNNERS):
         typer.echo(f"  {run.target_path}: would run: {run.runner.tool_name}")
-
-
-@app.command()
-def score(
-    repo_name: str = typer.Argument(..., help="Repository name (must already have an audit)"),
-) -> None:
-    """Compute and persist the scoring run of a repository's latest audit."""
-    try:
-        engine = get_engine(_database_url())
-        session = get_session(engine)
-        try:
-            score_repository(session, repo_name)
-        finally:
-            session.close()
-            engine.dispose()
-    except _EXPECTED_ERRORS as exc:
-        typer.secho(f"Error: {exc}", err=True, fg=typer.colors.RED)
-        raise typer.Exit(1) from exc
 
 
 @app.command()

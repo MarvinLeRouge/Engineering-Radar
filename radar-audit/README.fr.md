@@ -72,10 +72,11 @@ profil Docker `cli` est une image Python simple, sans les outils d'analyse
 (Composer, npx, Docker), et ne peut donc pas mener un audit complet.
 
     export RADAR_DATABASE_URL="sqlite:///$(pwd)/radar.db"
-    uv run --package radar-audit radar-audit run <repo-name>
+    uv run --package radar-audit radar-audit run <repo-name> [<repo-name>...]
     uv run --package radar-audit radar-audit run --all
     uv run --package radar-audit radar-audit run <repo-name> --dry-run
-    uv run --package radar-audit radar-audit score <repo-name>
+    uv run --package radar-audit radar-audit score <repo-name> [<repo-name>...]
+    uv run --package radar-audit radar-audit audit <repo-name> [<repo-name>...]
     uv run --package radar-audit radar-audit report <repo-name>
     uv run --package radar-audit radar-audit publish <repo-name>
 
@@ -86,6 +87,13 @@ profil Docker `cli` est une image Python simple, sans les outils d'analyse
   toucher à la base de données.
 - `score` normalise le dernier audit en scores, findings, recommandations et
   éléments de roadmap.
+- `audit` lance le run de chaque dépôt donné, puis le score de chacun dont le
+  run a réussi (`audit repoA repoB` = run A, run B, score A, score B).
+- `run`, `score` et `audit` acceptent plusieurs noms de dépôts ou `--all`.
+  `run` et `audit` vérifient les noms dans `portfolio.yaml` avant de
+  commencer ; `score` ne lit que la base de données. Un dépôt en échec n'arrête
+  pas les autres ; avec plusieurs dépôts, une ligne de résumé par dépôt
+  termine la sortie, et le code de sortie vaut 1 si une étape a échoué.
 - `report` écrit un rapport Markdown du dernier score, par défaut dans
   `radar-audit/reports/<repo-name>/latest.md` (ignoré par git, `--output-dir`
   pour le changer).
