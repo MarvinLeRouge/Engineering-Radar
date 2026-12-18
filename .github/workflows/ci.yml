@@ -13,8 +13,56 @@ permissions:
   contents: read
 
 jobs:
+  # Which parts a pull request touches; every job is skipped when its part is untouched.
+  # Pushes to main and manual runs always run everything (main CI gates the deployment).
+  changes:
+    name: changed parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      core: ${{ steps.parts.outputs.core }}
+      audit: ${{ steps.parts.outputs.audit }}
+      api: ${{ steps.parts.outputs.api }}
+      online: ${{ steps.parts.outputs.online }}
+      dashboard: ${{ steps.parts.outputs.dashboard }}
+      e2e: ${{ steps.parts.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed parts
+        id: parts
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            files=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          else
+            files="(all)"
+          fi
+          echo "$files"
+          emit() {
+            if [ "$files" = "(all)" ] || grep -qE "$2" <<< "$files"; then value=true; else value=false; fi
+            echo "$1=$value" | tee -a "$GITHUB_OUTPUT"
+          }
+          # Workspace-wide inputs (lockfile, root config, this workflow) rerun every Python part;
+          # radar-audit, radar-api and radar-online all depend on radar-core.
+          shared='^(uv\.lock|pyproject\.toml|\.python-version|\.github/workflows/ci\.yml)$'
+          emit core "$shared|^radar-core/"
+          emit audit "$shared|^radar-(core|audit)/"
+          emit api "$shared|^radar-(core|api)/"
+          emit online "$shared|^radar-(core|online)/"
+          emit dashboard '^(radar-dashboard/|\.github/workflows/ci\.yml$)'
+          # The e2e stack seeds a database and serves it through radar-api.
+          emit e2e "$shared|^radar-(core|api|dashboard)/|^scripts/seed_e2e_db\.py$"
+
   radar-core:
     name: radar-core
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -34,6 +82,8 @@ jobs:
 
   radar-audit-fast:
     name: radar-audit (fast)
+    needs: changes
+    if: needs.changes.outputs.audit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -54,6 +104,8 @@ jobs:
 
   radar-audit-slow:
     name: radar-audit (slow, non-blocking)
+    needs: changes
+    if: needs.changes.outputs.audit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -85,6 +137,8 @@ jobs:
 
   radar-api:
     name: radar-api
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -104,6 +158,8 @@ jobs:
 
   radar-online:
     name: radar-online
+    needs: changes
+    if: needs.changes.outputs.online == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -141,6 +197,8 @@ jobs:
 
   radar-dashboard:
     name: radar-dashboard
+    needs: changes
+    if: needs.changes.outputs.dashboard == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -175,6 +233,8 @@ jobs:
 
   radar-dashboard-e2e:
     name: radar-dashboard (e2e)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -222,6 +282,7 @@ jobs:
     name: CI status
     if: always()
     needs:
+      - changes
       - radar-core
       - radar-audit-fast
       - radar-api

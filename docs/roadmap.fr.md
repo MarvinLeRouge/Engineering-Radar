@@ -201,5 +201,6 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] CI-004 - Relever le seuil de couverture de 80 % à 85 % (seuils et docs)
 - [x] CI-005 - Analyser les modifications indexées avec gitleaks dans le hook pre-commit
 - [x] CI-006 - Les tests rapides de radar-audit tournent en parallèle (pytest-xdist, un worker par cœur du runner) : ce job retenait chaque pull request environ 8 minutes et demie
+- [x] CI-007 - Jobs de CI filtrés par chemin : sur une pull request, chaque job ne tourne que si sa partie a changé (radar-core, le lockfile et le workflow relancent toutes les parties Python), donc un changement dans radar-api ou le dashboard n'attend plus la suite radar-audit ; un push sur main lance toujours tout
 - [x] DOCS-015 - Rafraîchir la doc périmée : Node 26 dans le CONTRIBUTING, note sur l'inventaire Python dans le system design
 - [x] CHORE-017 - Modèle de pull request standard et règle de titre de PR dans CONTRIBUTING
