@@ -66,10 +66,11 @@ is a plain Python image without the analysis tools (Composer, npx, Docker), so
 it cannot run a full audit.
 
     export RADAR_DATABASE_URL="sqlite:///$(pwd)/radar.db"
-    uv run --package radar-audit radar-audit run <repo-name>
+    uv run --package radar-audit radar-audit run <repo-name> [<repo-name>...]
     uv run --package radar-audit radar-audit run --all
     uv run --package radar-audit radar-audit run <repo-name> --dry-run
-    uv run --package radar-audit radar-audit score <repo-name>
+    uv run --package radar-audit radar-audit score <repo-name> [<repo-name>...]
+    uv run --package radar-audit radar-audit audit <repo-name> [<repo-name>...]
     uv run --package radar-audit radar-audit report <repo-name>
     uv run --package radar-audit radar-audit publish <repo-name>
 
@@ -79,6 +80,13 @@ it cannot run a full audit.
   sub-projects and the planned runners, without touching the database.
 - `score` normalizes the latest audit into scores, findings, recommendations
   and roadmap items.
+- `audit` runs every given repository, then scores each one whose run
+  succeeded (`audit repoA repoB` = run A, run B, score A, score B).
+- `run`, `score` and `audit` take several repository names or `--all`. `run`
+  and `audit` check the names against `portfolio.yaml` before anything starts;
+  `score` only reads the database. A repository that fails
+  does not stop the others; with several repositories, a summary line per
+  repository ends the output, and the exit code is 1 if any step failed.
 - `report` writes a Markdown report of the latest score, by default to
   `radar-audit/reports/<repo-name>/latest.md` (git-ignored, `--output-dir` to
   change it).
