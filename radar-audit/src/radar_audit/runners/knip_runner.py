@@ -17,6 +17,13 @@ _DEFAULT_ENTRY_CANDIDATES = (
     "src/main.ts",
     "src/main.jsx",
     "src/main.tsx",
+    # Node backends and workspace libraries (HiveMind apps/api and packages/shared).
+    "src/index.js",
+    "src/index.ts",
+    "src/index.jsx",
+    "src/index.tsx",
+    "src/server.js",
+    "src/server.ts",
 )
 _JSON_PREFIX = '{"issues"'
 

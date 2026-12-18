@@ -224,3 +224,20 @@ def test_falls_back_to_raw_output_when_the_json_is_truncated(tmp_path, fake_tool
     result = KnipRunner().run(tmp_path, exclude_paths=[])
 
     assert result.raw_output == {"stdout": truncated, "stderr": "cut"}
+
+
+@pytest.mark.parametrize("entry", ["src/index.ts", "src/server.js"])
+def test_a_backend_or_library_entry_point_is_analyzed(tmp_path, fake_tool, entry):
+    (tmp_path / entry).parent.mkdir()
+    (tmp_path / entry).write_text("export const start = () => {};\n")
+    configs = []
+
+    def respond(command, cwd):
+        configs.append(_config_written_for(command, cwd))
+
+    fake_tool(knip_runner, stdout='{"issues":[]}', respond=respond)
+
+    result = KnipRunner().run(tmp_path, exclude_paths=[])
+
+    assert configs[0]["entry"] == [entry]
+    assert result.raw_output == {"issues": []}
