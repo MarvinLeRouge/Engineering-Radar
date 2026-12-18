@@ -512,3 +512,4 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(gitignore)* Ignore local log files (CHORE-016)
 - *(deploy)* Load radar-online secrets.env in production
 - *(github)* Adopt the standard pull request template (CHORE-017)
+- *(audit)* Run radar-audit fast tests in parallel (CI-006)

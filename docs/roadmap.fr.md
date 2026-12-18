@@ -200,5 +200,6 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] CI-003 - Passer les dernières GitHub Actions sur leur majeure actuelle (create-pull-request 8, pnpm/action-setup 6), workflow changelog sur Node 26, groupe Dependabot actions unique
 - [x] CI-004 - Relever le seuil de couverture de 80 % à 85 % (seuils et docs)
 - [x] CI-005 - Analyser les modifications indexées avec gitleaks dans le hook pre-commit
+- [x] CI-006 - Les tests rapides de radar-audit tournent en parallèle (pytest-xdist, un worker par cœur du runner) : ce job retenait chaque pull request environ 8 minutes et demie
 - [x] DOCS-015 - Rafraîchir la doc périmée : Node 26 dans le CONTRIBUTING, note sur l'inventaire Python dans le system design
 - [x] CHORE-017 - Modèle de pull request standard et règle de titre de PR dans CONTRIBUTING
