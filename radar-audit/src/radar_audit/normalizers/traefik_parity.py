@@ -20,12 +20,16 @@ from radar_audit.normalizers.shared import (
     add_finding_with_recommendation,
     find_prod_compose,
     get_repository_path,
+    is_dismissed,
     save_criterion_score,
 )
 
 _LOCAL_COMPOSE_FILENAME = "docker-compose.yml"
 _NO_PROD_FILE_NA_REASON = "No production compose file found (no long-lived service to proxy)"
 _NO_TRAEFIK_NA_REASON = "No Traefik-routed services found in either compose file"
+_ALL_DISMISSED_NA_REASON = (
+    "Every Traefik-routed service is meant for one environment only (findings dismissed)"
+)
 
 
 def normalize_traefik_parity(
@@ -54,10 +58,30 @@ def normalize_traefik_parity(
     if not union:
         return _na_score(session, scoring_run, criterion, _NO_TRAEFIK_NA_REASON)
 
-    for service in sorted(union - both):
+    counted = union - _dismissed_services(
+        session, scoring_run, criterion, union - both, local_services
+    )
+    if not counted:
+        return _na_score(session, scoring_run, criterion, _ALL_DISMISSED_NA_REASON)
+    return save_criterion_score(
+        session, scoring_run, criterion, (len(both) / len(counted)) * 10, Confidence.HIGH
+    )
+
+
+def _dismissed_services(
+    session: Session,
+    scoring_run: ScoringRun,
+    criterion: Criterion,
+    one_sided: set[str],
+    local_services: set[str],
+) -> set[str]:
+    """Add one finding per service routed on one side only; return those marked FALSE_POSITIVE
+    (a service meant for one environment, such as a local-only tool)."""
+    dismissed = set()
+    for service in sorted(one_sided):
         missing_side = "prod" if service in local_services else "local"
         description = f"Service '{service}' is Traefik-routed but missing a {missing_side} router"
-        add_finding_with_recommendation(
+        finding = add_finding_with_recommendation(
             session,
             Finding(
                 scoring_run_id=persisted_id(scoring_run),
@@ -73,10 +97,9 @@ def normalize_traefik_parity(
             ),
             f"Add matching Traefik labels for '{service}' to the {missing_side} compose file.",
         )
-
-    return save_criterion_score(
-        session, scoring_run, criterion, (len(both) / len(union)) * 10, Confidence.HIGH
-    )
+        if is_dismissed(session, finding):
+            dismissed.add(service)
+    return dismissed
 
 
 def _na_score(

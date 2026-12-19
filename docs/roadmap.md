@@ -211,6 +211,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [ ] FEAT-063 - Complexity hotspots (5.1) cross complexity with git churn (functions both complex and often changed), so 5.1 stops counting the same functions as 2.3; quality framework rule 5.1 updated
 - [ ] CHORE-021 - Spread the 7-day Dependabot cooldown (CHORE-020) to project-templates and the 9 other portfolio repositories, which all carry the `dependabot-missing-cooldown` SAST finding
 - [x] DOCS-018 - Record the 5.1 method review and the Dependabot cooldown rollout as roadmap lines
+- [x] FIX-049 - Reverse proxy parity (7.2) ignored human verdicts: a service routed on one side only and marked false positive (radar-api and its dashboard, local tools by design per ADR 0014) still lowered the score; such services now leave the parity ratio, and N/A when none is left
 - [x] CHORE-016 - Ignore `*.log` files, so a stray local audit log no longer marks every self-audit as dirty
 - [x] CHORE-015 - Align the dashboard Node runtime on 26 LTS (CI, engines, @types/node, @tsconfig/node26)
 - [x] CI-003 - Move the last GitHub Actions to their current major (create-pull-request 8, pnpm/action-setup 6), changelog workflow on Node 26, single Dependabot actions group
