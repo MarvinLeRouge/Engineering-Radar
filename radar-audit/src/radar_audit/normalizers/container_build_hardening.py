@@ -34,6 +34,19 @@ def normalize_container_build_hardening(
     if not relevant:
         return None
 
+    total, finding_count = _count_findings(relevant)
+    if total == 0:
+        return None
+
+    value = band_value(finding_count, _BANDS, _ABOVE_HIGHEST_BAND_VALUE)
+    if value < 10.0:
+        _add_summary_finding(session, scoring_run, criterion, total, finding_count)
+
+    return save_criterion_score(session, scoring_run, criterion, value, Confidence.HIGH)
+
+
+def _count_findings(relevant: list[ToolResult]) -> tuple[int, int]:
+    """(linted Dockerfiles, hadolint findings across them)."""
     total = 0
     finding_count = 0
     for tool_result in relevant:
@@ -45,23 +58,25 @@ def normalize_container_build_hardening(
                 continue
             total += 1
             finding_count += len(findings)
+    return total, finding_count
 
-    if total == 0:
-        return None
 
-    value = band_value(finding_count, _BANDS, _ABOVE_HIGHEST_BAND_VALUE)
-    if value < 10.0:
-        # One summary only: the per-instruction findings already belong to Dockerfile hardening.
-        plural = "" if finding_count == 1 else "s"
-        add_repo_level_finding(
-            session,
-            scoring_run,
-            criterion,
-            FindingSeverity.MEDIUM if finding_count > _BANDS[-1][0] else FindingSeverity.LOW,
-            f"{finding_count} hadolint finding{plural} across {total} Dockerfile(s)",
-            "Fix the hadolint findings (detailed per line under the Dockerfile hardening "
-            "criterion); zero findings scores 10.",
-            "hadolint-findings-present",
-        )
-
-    return save_criterion_score(session, scoring_run, criterion, value, Confidence.HIGH)
+def _add_summary_finding(
+    session: Session,
+    scoring_run: ScoringRun,
+    criterion: Criterion,
+    total: int,
+    finding_count: int,
+) -> None:
+    # One summary only: the per-instruction findings already belong to Dockerfile hardening.
+    plural = "" if finding_count == 1 else "s"
+    add_repo_level_finding(
+        session,
+        scoring_run,
+        criterion,
+        FindingSeverity.MEDIUM if finding_count > _BANDS[-1][0] else FindingSeverity.LOW,
+        f"{finding_count} hadolint finding{plural} across {total} Dockerfile(s)",
+        "Fix the hadolint findings (detailed per line under the Dockerfile hardening "
+        "criterion); zero findings scores 10.",
+        "hadolint-findings-present",
+    )

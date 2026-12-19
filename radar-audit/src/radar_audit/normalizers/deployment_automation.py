@@ -44,28 +44,35 @@ def normalize_deployment_automation(
 
     # Same long-lived-service signal as criteria 7.2 (D11) and 9.3.
     if find_prod_compose(target_path) is None:
-        score = Score(
-            scoring_run_id=persisted_id(scoring_run),
-            criterion_id=criterion.id,
-            level=ScoreLevel.CRITERION,
-            value=0.0,
-            confidence=Confidence.HIGH,
-            na_reason=_NO_LONG_LIVED_SERVICE_NA_REASON,
-        )
-        session.add(score)
-        session.commit()
-        session.refresh(score)
-        return score
+        return _save_na_score(session, scoring_run, criterion)
 
-    workflows = sorted(
-        p for p in workflows_dir.iterdir() if p.is_file() and p.suffix in _WORKFLOW_SUFFIXES
+    value = _score_workflows(session, scoring_run, criterion, workflows_dir)
+    return save_criterion_score(session, scoring_run, criterion, value, Confidence.MEDIUM)
+
+
+def _save_na_score(session: Session, scoring_run: ScoringRun, criterion: Criterion) -> Score:
+    score = Score(
+        scoring_run_id=persisted_id(scoring_run),
+        criterion_id=criterion.id,
+        level=ScoreLevel.CRITERION,
+        value=0.0,
+        confidence=Confidence.HIGH,
+        na_reason=_NO_LONG_LIVED_SERVICE_NA_REASON,
     )
-    parsed = {p: _load_workflow(p) for p in workflows}
-    candidates = [p for p in workflows if _looks_like_deployment(p, parsed[p])]
+    session.add(score)
+    session.commit()
+    session.refresh(score)
+    return score
+
+
+def _score_workflows(
+    session: Session, scoring_run: ScoringRun, criterion: Criterion, workflows_dir: Path
+) -> float:
+    parsed = _parse_workflows(workflows_dir)
     if any(_is_wired_to_registry_push(data) for data in parsed.values()):
-        value = 10.0
-    elif not candidates:
-        value = 0.0
+        return 10.0
+    candidates = [p for p, data in parsed.items() if _looks_like_deployment(p, data)]
+    if not candidates:
         add_repo_level_finding(
             session,
             scoring_run,
@@ -76,20 +83,26 @@ def normalize_deployment_automation(
             "the container image to a registry.",
             "no-deployment-workflow",
         )
-    else:
-        value = 5.0
-        names = ", ".join(sorted(p.name for p in candidates))
-        add_repo_level_finding(
-            session,
-            scoring_run,
-            criterion,
-            FindingSeverity.LOW,
-            f"Deployment workflow ({names}) never pushes an image to a registry",
-            "Add a docker/build-push-action step with push enabled, or a docker push step.",
-            "deployment-workflow-not-pushing",
-        )
+        return 0.0
+    names = ", ".join(sorted(p.name for p in candidates))
+    add_repo_level_finding(
+        session,
+        scoring_run,
+        criterion,
+        FindingSeverity.LOW,
+        f"Deployment workflow ({names}) never pushes an image to a registry",
+        "Add a docker/build-push-action step with push enabled, or a docker push step.",
+        "deployment-workflow-not-pushing",
+    )
+    return 5.0
 
-    return save_criterion_score(session, scoring_run, criterion, value, Confidence.MEDIUM)
+
+def _parse_workflows(workflows_dir: Path) -> dict[Path, dict[str, object] | None]:
+    """Each workflow file, in name order, with its parsed content (None when unreadable)."""
+    workflows = sorted(
+        p for p in workflows_dir.iterdir() if p.is_file() and p.suffix in _WORKFLOW_SUFFIXES
+    )
+    return {p: _load_workflow(p) for p in workflows}
 
 
 def _load_workflow(workflow_path: Path) -> dict[str, object] | None:

@@ -200,47 +200,69 @@ def _batch(
         raise typer.BadParameter("Provide repository names or use --all, not both")
 
     try:
-        if do_run or all_repos:
-            config = load_portfolio_config(config_path)
-            names = _resolve_repo_names(config, repo_names or [], all_repos)
-        else:
-            # Scoring only reads the database: a repository audited earlier is scored
-            # even if portfolio.yaml no longer lists it (an unknown name fails per repository).
-            names = list(dict.fromkeys(repo_names or []))
-
+        config = load_portfolio_config(config_path) if do_run or all_repos else None
+        names = _batch_names(config, repo_names or [], all_repos)
         if dry_run:
+            assert config is not None  # dry runs exist only where audits run
             for name in names:
                 _print_plan(plan_audit(config, name))
             return
-
-        engine = get_engine(_database_url())
-        session = get_session(engine)
-        try:
-            outcomes = {name: _RepoOutcome(score_requested=do_score) for name in names}
-            if do_run:
-                for name in names:
-                    audited = _attempt(
-                        session,
-                        name,
-                        partial(execute_audit, session, config, name, DEFAULT_RUNNERS),
-                    )
-                    outcomes[name].run = audited is not None
-            if do_score:
-                for name in names:
-                    if outcomes[name].run is False:
-                        continue
-                    scoring_run = _attempt(session, name, partial(score_repository, session, name))
-                    outcomes[name].score = scoring_run is not None
-                    if scoring_run is not None:
-                        outcomes[name].global_score = scoring_run.global_score
-        finally:
-            session.close()
-            engine.dispose()
+        outcomes = _execute_batch(config, names, do_run=do_run, do_score=do_score)
     except _EXPECTED_ERRORS as exc:
         typer.secho(f"Error: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from exc
 
-    if len(names) > 1:
+    _report_outcomes(outcomes)
+
+
+def _batch_names(
+    config: PortfolioConfig | None, repo_names: list[str], all_repos: bool
+) -> list[str]:
+    if config is None:
+        # Scoring only reads the database: a repository audited earlier is scored
+        # even if portfolio.yaml no longer lists it (an unknown name fails per repository).
+        return list(dict.fromkeys(repo_names))
+    return _resolve_repo_names(config, repo_names, all_repos)
+
+
+def _execute_batch(
+    config: PortfolioConfig | None, names: list[str], *, do_run: bool, do_score: bool
+) -> dict[str, _RepoOutcome]:
+    engine = get_engine(_database_url())
+    session = get_session(engine)
+    try:
+        outcomes = {name: _RepoOutcome(score_requested=do_score) for name in names}
+        if do_run:
+            assert config is not None  # loaded whenever audits run
+            _run_all(session, config, outcomes)
+        if do_score:
+            _score_all(session, outcomes)
+        return outcomes
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def _run_all(session: Session, config: PortfolioConfig, outcomes: dict[str, _RepoOutcome]) -> None:
+    for name, outcome in outcomes.items():
+        audited = _attempt(
+            session, name, partial(execute_audit, session, config, name, DEFAULT_RUNNERS)
+        )
+        outcome.run = audited is not None
+
+
+def _score_all(session: Session, outcomes: dict[str, _RepoOutcome]) -> None:
+    for name, outcome in outcomes.items():
+        if outcome.run is False:
+            continue
+        scoring_run = _attempt(session, name, partial(score_repository, session, name))
+        outcome.score = scoring_run is not None
+        if scoring_run is not None:
+            outcome.global_score = scoring_run.global_score
+
+
+def _report_outcomes(outcomes: dict[str, _RepoOutcome]) -> None:
+    if len(outcomes) > 1:
         for name, outcome in outcomes.items():
             typer.echo(f"{name}: {outcome.summary()}")
     if any(outcome.failed for outcome in outcomes.values()):

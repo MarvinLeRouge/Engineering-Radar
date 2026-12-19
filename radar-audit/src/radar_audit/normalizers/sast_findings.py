@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from radar_core.db import persisted_id
 from radar_core.enums import Confidence, FindingSeverity, FindingStatus, HumanVerdict
@@ -60,37 +61,11 @@ def normalize_sast_findings(
     worst = "NONE"
     for tool_result in relevant:
         for result in tool_result.raw_output["results"]:
-            if result["check_id"].startswith(_EXPRESS_RULE_PREFIX) and not _uses_express(
-                repo_path, result["path"]
-            ):
+            if _is_inapplicable_express_rule(repo_path, result):
                 continue
-            raw_severity = result["extra"]["severity"]
-            severity = _RAW_SEVERITY_MAP.get(raw_severity, "MEDIUM")
-            resolved_severity = _SEVERITY_ENUM.get(severity, FindingSeverity.MEDIUM)
-            file = result["path"]
-            # Semgrep's own "fingerprint" is purpose-built to survive code
-            # motion and uniquely identify a finding instance -- unlike
-            # check_id+message, which repeat verbatim if the same rule fires
-            # twice in one file.
-            semgrep_fingerprint = result["extra"].get("fingerprint", "")
-            finding = add_finding_with_recommendation(
-                session,
-                Finding(
-                    scoring_run_id=persisted_id(scoring_run),
-                    criterion_id=persisted_id(criterion),
-                    tool_result_id=tool_result.id,
-                    severity=resolved_severity,
-                    description=f"{result['check_id']}: {result['extra']['message']}",
-                    file=file,
-                    line=result["start"]["line"],
-                    fingerprint=compute_fingerprint(
-                        criterion.id, resolved_severity, file, semgrep_fingerprint
-                    ),
-                    confidence=Confidence.HIGH,
-                    status=FindingStatus.OPEN,
-                    human_verdict=HumanVerdict.UNREVIEWED,
-                ),
-                _RECOMMENDATION_TEXT,
+            severity = _RAW_SEVERITY_MAP.get(result["extra"]["severity"], "MEDIUM")
+            finding = _add_semgrep_finding(
+                session, scoring_run, criterion, tool_result, result, severity
             )
             if is_dismissed(session, finding):
                 continue
@@ -99,6 +74,48 @@ def normalize_sast_findings(
 
     return save_criterion_score(
         session, scoring_run, criterion, _BAND_VALUE[worst], Confidence.HIGH
+    )
+
+
+def _add_semgrep_finding(
+    session: Session,
+    scoring_run: ScoringRun,
+    criterion: Criterion,
+    tool_result: ToolResult,
+    result: dict[str, Any],
+    severity: str,
+) -> Finding:
+    resolved_severity = _SEVERITY_ENUM.get(severity, FindingSeverity.MEDIUM)
+    file = result["path"]
+    # Semgrep's own "fingerprint" is purpose-built to survive code
+    # motion and uniquely identify a finding instance -- unlike
+    # check_id+message, which repeat verbatim if the same rule fires
+    # twice in one file.
+    semgrep_fingerprint = result["extra"].get("fingerprint", "")
+    return add_finding_with_recommendation(
+        session,
+        Finding(
+            scoring_run_id=persisted_id(scoring_run),
+            criterion_id=persisted_id(criterion),
+            tool_result_id=tool_result.id,
+            severity=resolved_severity,
+            description=f"{result['check_id']}: {result['extra']['message']}",
+            file=file,
+            line=result["start"]["line"],
+            fingerprint=compute_fingerprint(
+                criterion.id, resolved_severity, file, semgrep_fingerprint
+            ),
+            confidence=Confidence.HIGH,
+            status=FindingStatus.OPEN,
+            human_verdict=HumanVerdict.UNREVIEWED,
+        ),
+        _RECOMMENDATION_TEXT,
+    )
+
+
+def _is_inapplicable_express_rule(repo_path: Path, result: dict[str, Any]) -> bool:
+    return result["check_id"].startswith(_EXPRESS_RULE_PREFIX) and not _uses_express(
+        repo_path, result["path"]
     )
 
 

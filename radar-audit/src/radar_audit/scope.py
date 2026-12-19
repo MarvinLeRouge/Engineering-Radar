@@ -50,6 +50,12 @@ def _is_migrations_dir(directory: Path) -> bool:
     return directory.name == "migrations"
 
 
+def _is_out_of_scope_dir(directory: Path, zones: frozenset[str]) -> bool:
+    return (TESTS in zones and directory.name in _TEST_DIRNAMES) or (
+        MIGRATIONS in zones and _is_migrations_dir(directory)
+    )
+
+
 def out_of_scope_paths(target_path: Path, zones: frozenset[str]) -> list[Path]:
     """Return the directories and files under `target_path` that belong to `zones`.
 
@@ -65,15 +71,13 @@ def out_of_scope_paths(target_path: Path, zones: frozenset[str]) -> list[Path]:
         root_path = Path(root)
         kept = []
         for dirname in sorted(dirnames):
-            directory = root_path / dirname
             if dirname in _SKIP_DIRNAMES or dirname.startswith("."):
                 continue
-            if (TESTS in zones and dirname in _TEST_DIRNAMES) or (
-                MIGRATIONS in zones and _is_migrations_dir(directory)
-            ):
+            directory = root_path / dirname
+            if _is_out_of_scope_dir(directory, zones):
                 found.append(directory)
-                continue
-            kept.append(dirname)
+            else:
+                kept.append(dirname)
         dirnames[:] = kept
         if TESTS in zones:
             found.extend(
