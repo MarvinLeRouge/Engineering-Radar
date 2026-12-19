@@ -344,6 +344,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - Adapt to typed sqlmodel init and sqlalchemy 2.1 ordering
 - *(audit)* Bring radar-audit functions under complexity 10 (REFACTOR-003)
 - *(dashboard)* Reduce chart function complexity (REFACTOR-004)
+- *(online)* Reduce registration handler complexity (REFACTOR-005)
 
 ### 📚 Documentation
 
