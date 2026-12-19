@@ -6,6 +6,8 @@ from radar_core.models.finding import Finding
 from radar_core.models.repository import Repository
 from sqlmodel import select
 
+from tests.finding_helpers import rescore_after_dismissing
+
 
 def _make_scoring_run_and_criterion(db_session, repo_path):
     repo = Repository(name="repo", path=str(repo_path))
@@ -137,3 +139,32 @@ def test_dict_form_labels_with_quoted_string_boolean_detected_as_traefik_routed(
 
     assert score.value == 10.0
     assert score.na_reason is None
+
+
+def test_a_local_only_service_marked_false_positive_no_longer_lowers_the_score(
+    db_session, tmp_path
+):
+    # radar-api and its dashboard are local tools by design: no prod router is expected.
+    (tmp_path / "docker-compose.yml").write_text(
+        f"services:\n  backend:\n{_TRAEFIK_LABELS}  local-tool:\n{_TRAEFIK_LABELS}"
+    )
+    (tmp_path / "docker-compose.prod.yml").write_text(f"services:\n  backend:\n{_TRAEFIK_LABELS}")
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+    assert normalize_traefik_parity(db_session, scoring_run, criterion, []).value == 5.0
+
+    score = rescore_after_dismissing(
+        db_session, normalize_traefik_parity, lambda f: "local-tool" in f.description
+    )
+
+    assert score.value == 10.0
+
+
+def test_every_routed_service_dismissed_scores_na(db_session, tmp_path):
+    (tmp_path / "docker-compose.yml").write_text(f"services:\n  local-tool:\n{_TRAEFIK_LABELS}")
+    (tmp_path / "docker-compose.prod.yml").write_text("services:\n  app:\n    image: nginx\n")
+    scoring_run, criterion = _make_scoring_run_and_criterion(db_session, tmp_path)
+    normalize_traefik_parity(db_session, scoring_run, criterion, [])
+
+    score = rescore_after_dismissing(db_session, normalize_traefik_parity, lambda f: True)
+
+    assert score.na_reason is not None

@@ -312,6 +312,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Skip Express SAST rules outside Express (FIX-046)
 - *(audit)* Kill the whole process group when a tool times out (FIX-047)
 - *(audit)* Count tsc exit code 2 when it reports type errors (FIX-048)
+- *(audit)* Honor false positives in Traefik parity (FIX-049)
 
 ### 🚜 Refactor
 
