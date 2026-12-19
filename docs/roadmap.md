@@ -199,6 +199,11 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] FIX-046 - SAST findings (4.3) applied Express rules to a Fastify app: semgrep's `--config auto` reads Fastify's `reply.send(...)` as Express's `res.send`, 17 false positives on HiveMind; `javascript.express.*` findings are now dropped when the package.json nearest to the file does not declare `express`
 - [x] FIX-047 - A timed-out test suite could hold an audit far past its timeout: only the runner's own process was killed, and its workers (vitest, Pest, pytest-xdist) kept the output pipes open; tools now run in their own process group, killed as a whole on timeout
 - [x] FIX-048 - Type-check pass (2.2) dropped TypeScript 7 results: tsc 7 exits 2 on plain type errors where tsc 6 exited 1, and only 0 and 1 were usable; a tsc exit 2 now counts when it reports type errors, and stays dropped without any (a crash such as TS5033)
+- [ ] FEAT-061 - API documentation (8.3) recognizes Fastify's `@fastify/swagger` (HiveMind scores N/A today: only FastAPI and L5-Swagger are known)
+- [ ] FEAT-062 - Documentation-in-code (5.3) measures JSDoc/TSDoc coverage on JS/TS sub-projects (N/A today: no tool for JS/TS)
+- [ ] CHORE-018 - Review the first audits of Trello-Board-Init, JobFlow, Triton and Stamped for false positives, criterion by criterion, as done for HiveMind
+- [ ] CHORE-019 - Re-audit CC-Beacon once `web/` has a `package.json` (work in the CC-Beacon repository) and check the `web` sub-project is discovered and scored
+- [x] DOCS-017 - Record the work left after the HiveMind coverage pass as roadmap lines
 - [x] CHORE-016 - Ignore `*.log` files, so a stray local audit log no longer marks every self-audit as dirty
 - [x] CHORE-015 - Align the dashboard Node runtime on 26 LTS (CI, engines, @types/node, @tsconfig/node26)
 - [x] CI-003 - Move the last GitHub Actions to their current major (create-pull-request 8, pnpm/action-setup 6), changelog workflow on Node 26, single Dependabot actions group

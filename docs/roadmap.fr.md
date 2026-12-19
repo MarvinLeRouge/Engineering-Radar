@@ -200,6 +200,11 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] FIX-046 - Les findings SAST (4.3) appliquaient des règles Express à une application Fastify : le `--config auto` de semgrep lit le `reply.send(...)` de Fastify comme le `res.send` d'Express, 17 faux positifs sur HiveMind ; les findings `javascript.express.*` sont maintenant écartés quand le package.json le plus proche du fichier ne déclare pas `express`
 - [x] FIX-047 - Une suite de tests en timeout pouvait bloquer un audit bien au-delà de sa limite : seul le processus principal était tué, et ses workers (vitest, Pest, pytest-xdist) gardaient les sorties ouvertes ; les outils tournent maintenant dans leur propre groupe de processus, tué en entier au timeout
 - [x] FIX-048 - Le critère type-check (2.2) écartait les résultats de TypeScript 7 : tsc 7 sort avec le code 2 sur une simple erreur de type là où tsc 6 sortait avec 1, et seuls 0 et 1 étaient retenus ; un code 2 de tsc compte maintenant s'il rapporte des erreurs de type, et reste écarté sinon (plantage comme TS5033)
+- [ ] FEAT-061 - Le critère documentation d'API (8.3) reconnaît `@fastify/swagger` de Fastify (HiveMind est N/A aujourd'hui : seuls FastAPI et L5-Swagger sont connus)
+- [ ] FEAT-062 - La documentation dans le code (5.3) mesure la couverture JSDoc/TSDoc des sous-projets JS/TS (N/A aujourd'hui : aucun outil pour JS/TS)
+- [ ] CHORE-018 - Relire les premiers audits de Trello-Board-Init, JobFlow, Triton et Stamped pour repérer les faux positifs, critère par critère, comme pour HiveMind
+- [ ] CHORE-019 - Ré-auditer CC-Beacon une fois que `web/` a un `package.json` (travail dans le dépôt CC-Beacon) et vérifier que le sous-projet `web` est découvert et noté
+- [x] DOCS-017 - Noter le travail restant après la passe de couverture HiveMind sous forme de lignes de roadmap
 - [x] CHORE-016 - Ignorer les fichiers `*.log`, pour qu'un log d'audit local oublié ne marque plus chaque auto-audit comme modifié
 - [x] CHORE-015 - Aligner le runtime Node du dashboard sur la 26 LTS (CI, engines, @types/node, @tsconfig/node26)
 - [x] CI-003 - Passer les dernières GitHub Actions sur leur majeure actuelle (create-pull-request 8, pnpm/action-setup 6), workflow changelog sur Node 26, groupe Dependabot actions unique
