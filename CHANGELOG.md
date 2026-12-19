@@ -343,6 +343,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(radar-dashboard)* Remove duplicated toggle, chart list and styles (REFACTOR-002)
 - Adapt to typed sqlmodel init and sqlalchemy 2.1 ordering
 - *(audit)* Bring radar-audit functions under complexity 10 (REFACTOR-003)
+- *(dashboard)* Reduce chart function complexity (REFACTOR-004)
 
 ### 📚 Documentation
 

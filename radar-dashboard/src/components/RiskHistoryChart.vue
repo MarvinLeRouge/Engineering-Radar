@@ -165,10 +165,14 @@ function tooltipLabel(context: Pick<TooltipItem<'line'>, 'datasetIndex' | 'dataI
       ? ''
       : `${FIXABLE_LABEL}: ${point.actionable_risk_index}`
   }
-  const layer = LAYERS[context.datasetIndex]!
+  return severityLabel(point, LAYERS[context.datasetIndex]!)
+}
+
+function severityLabel(point: ScoreHistoryPoint, layer: (typeof LAYERS)[number]): string {
   const entry = entryFor(point, layer.severity)
-  const excluded = entry?.excluded ? ` (+${entry.excluded} excluded)` : ''
-  return `${layer.label}: ${entry?.count ?? 0} open x ${entry?.weight ?? 0} = ${entry?.weighted ?? 0}${excluded}`
+  if (!entry) return `${layer.label}: 0 open x 0 = 0`
+  const excluded = entry.excluded ? ` (+${entry.excluded} excluded)` : ''
+  return `${layer.label}: ${entry.count} open x ${entry.weight} = ${entry.weighted}${excluded}`
 }
 
 function tooltipFooter(items: Pick<TooltipItem<'line'>, 'dataIndex'>[]): string {
