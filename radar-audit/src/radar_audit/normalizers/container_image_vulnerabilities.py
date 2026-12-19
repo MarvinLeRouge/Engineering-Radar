@@ -55,36 +55,28 @@ def normalize_container_image_vulnerabilities(
     if not relevant:
         return None
 
+    worst, has_unfixed = _record_vulnerabilities(session, scoring_run, criterion, relevant)
+    value = _BAND_VALUE[worst]
+    if worst == "NONE" and has_unfixed:
+        value = _UNFIXED_ONLY_VALUE
+    return save_criterion_score(session, scoring_run, criterion, value, Confidence.HIGH)
+
+
+def _record_vulnerabilities(
+    session: Session,
+    scoring_run: ScoringRun,
+    criterion: Criterion,
+    relevant: list[ToolResult],
+) -> tuple[str, bool]:
+    """Persist one finding per vulnerability; return (worst fixable severity, any unfixed left)."""
     worst = "NONE"
     has_unfixed = False
     for tool_result in relevant:
         for vuln in tool_result.raw_output.get("vulnerabilities", []):
             severity = vuln.get("severity", "HIGH")
-            resolved_severity = _SEVERITY_ENUM.get(severity, FindingSeverity.HIGH)
-            # The description feeds the fingerprint: fix details stay out of it, so a
-            # human verdict survives the day a fix gets published.
-            description = f"{vuln['id']}: {vuln['pkg']}"
             fix_available = bool(vuln.get("fix_version"))
-            finding = add_finding_with_recommendation(
-                session,
-                Finding(
-                    scoring_run_id=persisted_id(scoring_run),
-                    criterion_id=persisted_id(criterion),
-                    tool_result_id=tool_result.id,
-                    severity=resolved_severity,
-                    description=description,
-                    # Images built from the same base share CVEs: the subproject keeps
-                    # each image's findings, and their verdicts, apart.
-                    file=tool_result.subproject_path,
-                    fingerprint=compute_fingerprint(
-                        criterion.id, resolved_severity, tool_result.subproject_path, description
-                    ),
-                    confidence=Confidence.HIGH,
-                    status=FindingStatus.OPEN,
-                    human_verdict=HumanVerdict.UNREVIEWED,
-                    fix_available=fix_available,
-                ),
-                _recommendation(vuln, fix_available),
+            finding = _add_vulnerability_finding(
+                session, scoring_run, criterion, tool_result, vuln, severity, fix_available
             )
             if is_dismissed(session, finding):
                 continue
@@ -92,11 +84,43 @@ def normalize_container_image_vulnerabilities(
                 has_unfixed = True
             elif _SEVERITY_RANK.get(severity, 1) > _SEVERITY_RANK[worst]:
                 worst = severity
+    return worst, has_unfixed
 
-    value = _BAND_VALUE[worst]
-    if worst == "NONE" and has_unfixed:
-        value = _UNFIXED_ONLY_VALUE
-    return save_criterion_score(session, scoring_run, criterion, value, Confidence.HIGH)
+
+def _add_vulnerability_finding(
+    session: Session,
+    scoring_run: ScoringRun,
+    criterion: Criterion,
+    tool_result: ToolResult,
+    vuln: dict[str, Any],
+    severity: str,
+    fix_available: bool,
+) -> Finding:
+    resolved_severity = _SEVERITY_ENUM.get(severity, FindingSeverity.HIGH)
+    # The description feeds the fingerprint: fix details stay out of it, so a
+    # human verdict survives the day a fix gets published.
+    description = f"{vuln['id']}: {vuln['pkg']}"
+    return add_finding_with_recommendation(
+        session,
+        Finding(
+            scoring_run_id=persisted_id(scoring_run),
+            criterion_id=persisted_id(criterion),
+            tool_result_id=tool_result.id,
+            severity=resolved_severity,
+            description=description,
+            # Images built from the same base share CVEs: the subproject keeps
+            # each image's findings, and their verdicts, apart.
+            file=tool_result.subproject_path,
+            fingerprint=compute_fingerprint(
+                criterion.id, resolved_severity, tool_result.subproject_path, description
+            ),
+            confidence=Confidence.HIGH,
+            status=FindingStatus.OPEN,
+            human_verdict=HumanVerdict.UNREVIEWED,
+            fix_available=fix_available,
+        ),
+        _recommendation(vuln, fix_available),
+    )
 
 
 def _recommendation(vuln: dict[str, Any], fix_available: bool) -> str:

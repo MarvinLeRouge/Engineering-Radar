@@ -60,25 +60,29 @@ def _workspace_members(repo_path: Path) -> list[Path]:
 
 
 def _workspace_patterns(repo_path: Path) -> list[str]:
-    declared: object = None
     pnpm_file = repo_path / "pnpm-workspace.yaml"
-    if pnpm_file.is_file():
-        try:
-            data = yaml.safe_load(pnpm_file.read_text(encoding="utf-8"))
-        except OSError, UnicodeDecodeError, yaml.YAMLError:
-            data = None
-        declared = data.get("packages") if isinstance(data, dict) else None
-    else:
-        try:
-            data = json.loads((repo_path / "package.json").read_text(encoding="utf-8"))
-        except OSError, UnicodeDecodeError, json.JSONDecodeError:
-            data = None
-        declared = data.get("workspaces") if isinstance(data, dict) else None
-        if isinstance(declared, dict):
-            declared = declared.get("packages")
+    declared = _pnpm_packages(pnpm_file) if pnpm_file.is_file() else _npm_workspaces(repo_path)
     if not isinstance(declared, list):
         return []
     return [p.strip() for p in declared if isinstance(p, str) and p.strip()]
+
+
+def _pnpm_packages(pnpm_file: Path) -> object:
+    try:
+        data = yaml.safe_load(pnpm_file.read_text(encoding="utf-8"))
+    except OSError, UnicodeDecodeError, yaml.YAMLError:
+        return None
+    return data.get("packages") if isinstance(data, dict) else None
+
+
+def _npm_workspaces(repo_path: Path) -> object:
+    try:
+        data = json.loads((repo_path / "package.json").read_text(encoding="utf-8"))
+    except OSError, UnicodeDecodeError, json.JSONDecodeError:
+        return None
+    declared = data.get("workspaces") if isinstance(data, dict) else None
+    # Yarn's object form: {"packages": [...], "nohoist": [...]}.
+    return declared.get("packages") if isinstance(declared, dict) else declared
 
 
 def _expand(repo_path: Path, pattern: str) -> list[Path]:

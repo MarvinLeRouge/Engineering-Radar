@@ -130,12 +130,12 @@ class TrivyImageRunner:
         # image, rather than borrowing an unrelated one by name.
         compose_images = _compose_image_candidates(target_path)
         if compose_images is not None:
-            for candidate in compose_images:
-                for line in lines:
-                    if _same_image(line.strip(), candidate):
-                        return line.strip()
-            return None
+            return _first_compose_match(lines, compose_images)
+        return self._match_by_directory_name(lines, target_path, own_name)
 
+    def _match_by_directory_name(
+        self, lines: list[str], target_path: Path, own_name: str
+    ) -> str | None:
         # No compose build: guess from directory names. Trying the compound key
         # first resolves a nested subproject precisely
         # (e.g. "geochallenge-tracker-backend", not just "backend",
@@ -180,32 +180,13 @@ def _compose_image_candidates(target_path: Path) -> list[str] | None:
     None when the repository has no readable compose file building any image,
     so the caller falls back to guessing from directory names.
     """
-    repo_root = next(
-        (d for d in (target_path, *target_path.parents) if (d / ".git").exists()), None
-    )
-    if repo_root is None:
+    loaded = _load_compose_builds(target_path)
+    if loaded is None:
         return None
-    compose_path = next(
-        (repo_root / n for n in _COMPOSE_FILENAMES if (repo_root / n).is_file()), None
-    )
-    if compose_path is None:
-        return None
-    try:
-        data = yaml.safe_load(compose_path.read_text())
-    except OSError, UnicodeDecodeError, yaml.YAMLError:
-        return None
-    services = data.get("services") if isinstance(data, dict) else None
-    if not isinstance(services, dict):
-        return None
-    built = {
-        name: service
-        for name, service in services.items()
-        if isinstance(service, dict) and service.get("build")
-    }
-    if not built:
-        return None
+    repo_root, data, built = loaded
 
-    raw_project = data.get("name") if isinstance(data.get("name"), str) else repo_root.name
+    declared_name = data.get("name")
+    raw_project = declared_name if isinstance(declared_name, str) else repo_root.name
     project = re.sub(r"[^a-z0-9_-]", "", raw_project.lower())
     target = target_path.resolve()
     own_name = target_path.name.lower()
@@ -217,13 +198,63 @@ def _compose_image_candidates(target_path: Path) -> list[str] | None:
     # Several services can share one Dockerfile (e.g. a dashboard built twice with
     # different args): the one named after the directory is the canonical image.
     matching.sort(key=lambda item: str(item[0]).lower() != own_name)
-    return [
+    return [_service_image(project, name, service) for name, service in matching]
+
+
+def _load_compose_builds(
+    target_path: Path,
+) -> tuple[Path, dict[str, Any], dict[str, dict[str, Any]]] | None:
+    """(repository root, compose data, services with a build) of the local compose file."""
+    repo_root = next(
+        (d for d in (target_path, *target_path.parents) if (d / ".git").exists()), None
+    )
+    if repo_root is None:
+        return None
+    data = _read_compose(repo_root)
+    if data is None:
+        return None
+    built = _built_services(data)
+    return (repo_root, data, built) if built else None
+
+
+def _built_services(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    services = data.get("services")
+    if not isinstance(services, dict):
+        return {}
+    return {
+        name: service
+        for name, service in services.items()
+        if isinstance(service, dict) and service.get("build")
+    }
+
+
+def _read_compose(repo_root: Path) -> dict[str, Any] | None:
+    compose_path = next(
+        (repo_root / n for n in _COMPOSE_FILENAMES if (repo_root / n).is_file()), None
+    )
+    if compose_path is None:
+        return None
+    try:
+        data = yaml.safe_load(compose_path.read_text())
+    except OSError, UnicodeDecodeError, yaml.YAMLError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _service_image(project: str, name: str, service: dict[str, Any]) -> str:
+    image = service.get("image")
+    if isinstance(image, str):
         # An interpolated tag (app:${TAG:-latest}) is unknown here: match on the name alone.
-        service["image"].split(":${", 1)[0]
-        if isinstance(service.get("image"), str)
-        else f"{project}-{name}".lower()
-        for name, service in matching
-    ]
+        return image.split(":${", 1)[0]
+    return f"{project}-{name}".lower()
+
+
+def _first_compose_match(lines: list[str], candidates: list[str]) -> str | None:
+    for candidate in candidates:
+        for line in lines:
+            if _same_image(line.strip(), candidate):
+                return line.strip()
+    return None
 
 
 def _dockerfile_dir(repo_root: Path, build: Any) -> Path | None:

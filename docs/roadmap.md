@@ -204,6 +204,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [ ] CHORE-018 - Review the first audits of Trello-Board-Init, JobFlow, Triton and Stamped for false positives, criterion by criterion, as done for HiveMind
 - [ ] CHORE-019 - Re-audit CC-Beacon once `web/` has a `package.json` (work in the CC-Beacon repository) and check the `web` sub-project is discovered and scored
 - [x] DOCS-017 - Record the work left after the HiveMind coverage pass as roadmap lines
+- [x] REFACTOR-003 - Bring the 9 radar-audit functions above cyclomatic complexity 10 (batch command, Trivy image lookup, scope, workspace discovery, container, deployment and SAST normalizers) down to 10 or less, behavior unchanged
 - [x] CHORE-016 - Ignore `*.log` files, so a stray local audit log no longer marks every self-audit as dirty
 - [x] CHORE-015 - Align the dashboard Node runtime on 26 LTS (CI, engines, @types/node, @tsconfig/node26)
 - [x] CI-003 - Move the last GitHub Actions to their current major (create-pull-request 8, pnpm/action-setup 6), changelog workflow on Node 26, single Dependabot actions group
