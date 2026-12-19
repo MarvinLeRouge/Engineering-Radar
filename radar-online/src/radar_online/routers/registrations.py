@@ -105,41 +105,16 @@ def request_registration(
     session: Annotated[Session, Depends(get_db_session)],
 ) -> Detail:
     """Create a PENDING_EMAIL user and email them a confirmation link (valid 48 hours)."""
-    retry_after = ip_limiter.hit(request.client.host if request.client else "unknown")
-    if retry_after is not None:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"registration limit reached: {REGISTRATIONS_PER_HOUR} per hour",
-            headers={"Retry-After": str(retry_after)},
-        )
+    _check_ip_limit(request)
     accepted = Detail(detail=ACCEPTED_DETAIL)
     if body.website:
         return accepted
-    email = body.email.strip().lower()
-    display_name = body.display_name.strip()
-    # One line: the message lands in the admin's email, where line breaks could fake a link.
-    message = " ".join((body.message or "").split()) or None
-    try:
-        validate_details(email, display_name, body.slug)
-    except AccountCreationError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    if message is not None and not message.isprintable():
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid message"
-        )
+    email, display_name, message = _clean_details(body)
 
     user = session.exec(select(User).where(User.email == email)).first()
     if user is not None and not _replaceable(session, user):
         return accepted
-    slug_owner = session.exec(select(User).where(User.slug == body.slug)).first()
-    if slug_owner is not None and slug_owner is not user:
-        if not _replaceable(session, slug_owner):
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This slug is taken")
-        # An unconfirmed request whose links expired holds its slug no longer.
-        session.delete(slug_owner)
-        session.flush()
+    _free_slug(session, body.slug, user)
     if recipient_limiter.hit(email) is not None:
         return accepted
 
@@ -158,6 +133,47 @@ def request_registration(
         send_email(get_smtp_settings(), email, confirm_email(display_name, link))
     session.commit()
     return accepted
+
+
+def _check_ip_limit(request: Request) -> None:
+    retry_after = ip_limiter.hit(request.client.host if request.client else "unknown")
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"registration limit reached: {REGISTRATIONS_PER_HOUR} per hour",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def _clean_details(body: RegistrationRequest) -> tuple[str, str, str | None]:
+    """(email, display name, message) normalized and validated, or a 422."""
+    email = body.email.strip().lower()
+    display_name = body.display_name.strip()
+    # One line: the message lands in the admin's email, where line breaks could fake a link.
+    message = " ".join((body.message or "").split()) or None
+    try:
+        validate_details(email, display_name, body.slug)
+    except AccountCreationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    if message is not None and not message.isprintable():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid message"
+        )
+    return email, display_name, message
+
+
+def _free_slug(session: Session, slug: str, user: User | None) -> None:
+    """Make the slug available to `user`, or raise a 409 when someone else holds it."""
+    slug_owner = session.exec(select(User).where(User.slug == slug)).first()
+    if slug_owner is None or slug_owner is user:
+        return
+    if not _replaceable(session, slug_owner):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This slug is taken")
+    # An unconfirmed request whose links expired holds its slug no longer.
+    session.delete(slug_owner)
+    session.flush()
 
 
 def _replaceable(session: Session, user: User) -> bool:
