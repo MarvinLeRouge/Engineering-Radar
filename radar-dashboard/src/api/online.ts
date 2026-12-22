@@ -3,12 +3,12 @@
 import { request } from './client'
 import type { PublicationPayload, ScoreHistoryPoint } from './client'
 
-export interface PublicName {
+interface PublicName {
   slug: string
   display_name: string
 }
 
-export interface RepositorySummary extends PublicName {
+interface RepositorySummary extends PublicName {
   latest_global_score: number | null
   latest_scored_at: string | null
 }
