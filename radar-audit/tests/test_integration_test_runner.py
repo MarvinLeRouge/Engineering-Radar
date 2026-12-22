@@ -535,3 +535,125 @@ def test_php_chained_http_calls_and_migration_traits(tmp_path):
         "tests/Unit/AuthTest.php": "http-client",
         "tests/Unit/MigrateTest.php": "real-database",
     }
+
+
+def _routes(output):
+    return output["route_groups"], output["reached_route_groups"]
+
+
+def test_fastapi_route_groups_with_router_prefixes(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "app/caches.py": (
+                "from fastapi import APIRouter\n"
+                "router = APIRouter(\n    prefix='/caches', tags=['x']\n)\n\n"
+                "@router.get('/{cache_id}')\ndef one(): pass\n"
+            ),
+            "app/caches_search.py": (
+                "from .caches import router\n\n@router.post(\n    '/by-filter'\n)\ndef s(): pass\n"
+            ),
+            "app/main.py": (
+                "from fastapi import FastAPI\napp = FastAPI()\n\n"
+                "@app.get('/api/v1/health')\ndef h(): pass\n\n"
+                "@app.get('/theme-init.js')\ndef static(): pass\n"
+            ),
+            "app/users.py": (
+                "from fastapi import APIRouter\nrouter = APIRouter()\n\n"
+                "@router.get('/users/{user_id}')\ndef u(): pass\n"
+            ),
+            "tests/integration/test_caches.py": (
+                "def test_a(client):\n    client.get(f'/caches/{1}')\n"
+            ),
+            "tests/test_users.py": "def test_a(client):\n    client.get('/users/1')\n",
+        },
+    )
+
+    assert _routes(output) == (["caches", "health", "users"], ["caches"])
+
+
+def test_js_and_php_route_groups(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "api/package.json": '{"dependencies": {"fastify": "5"}}',
+            "api/src/app.ts": (
+                "await app.register(authRoutes, { prefix: '/auth' })\napp.get('/health', handler)\n"
+            ),
+            "api/src/routes/auth.ts": "typed.post('/login', handler)\n",
+            "api/src/keys.controller.ts": "@Controller('keys')\nexport class KeysController {}\n",
+            "api/tests/integration/auth.test.ts": "await request(app).post('/auth/login')\n",
+            "routes/api.php": (
+                "<?php\nRoute::prefix('summits')->group(fn () => null);\n"
+                "Route::apiResource('peaks', PeakController::class);\n"
+            ),
+            "tests/Feature/PeakTest.php": "<?php\n$this->getJson('/api/peaks');\n",
+        },
+    )
+
+    assert _routes(output) == (["auth", "health", "keys", "peaks", "summits"], ["auth", "peaks"])
+
+
+def test_no_routes_gives_empty_route_groups(tmp_path):
+    output = _run(tmp_path, {"lib/core.py": "def f(): pass\n", "tests/test_core.py": ""})
+
+    assert _routes(output) == ([], [])
+
+
+def test_routes_mounted_elsewhere_are_reached_by_their_full_path(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "app/main.py": (
+                "from fastapi import FastAPI\nfrom .users import router\napp = FastAPI()\n"
+                "app.include_router(router, prefix='/users')\n\n"
+                "@app.get('/health')\ndef h(): pass\n\n"
+                "@app.get('/docs', include_in_schema=False)\ndef docs(): pass\n"
+            ),
+            "app/users.py": (
+                "from fastapi import APIRouter\nfrom unittest import mock\nrouter = APIRouter()\n\n"
+                "@router.get('/me')\ndef me(): pass\n\n"
+                "@mock.patch('builtins.open')\ndef helper(): pass\n"
+            ),
+            "tests/integration/test_users.py": (
+                "BASE = 'http://localhost'\n\ndef test_a(client):\n"
+                "    client.get(f'{BASE}/users/me')\n"
+            ),
+        },
+    )
+
+    assert _routes(output) == (["health", "me"], ["me"])
+
+
+def test_frontend_code_and_comments_declare_no_routes(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "web/package.json": '{"dependencies": {"vue": "3"}}',
+            "web/src/nav.ts": "router.get('/users')\n",
+            "api/package.json": '{"dependencies": {"express": "5"}}',
+            "api/src/app.ts": (
+                "// app.get('/commented')\n/* router.post('/blocked') */\napp.get('/items', h)\n"
+            ),
+            "api/tests/integration/items.test.ts": (
+                "import { users } from '../src/users'\nawait request(app).get('/items')\n"
+            ),
+        },
+    )
+
+    assert _routes(output) == (["items"], ["items"])
+
+
+def test_a_repository_cloned_under_a_tests_folder_still_declares_routes(tmp_path):
+    repo_path = tmp_path / "tests" / "repo"
+    init_git_repo(
+        repo_path,
+        files={
+            "app/main.py": "@app.get('/health')\ndef h(): pass\n",
+            "tests/integration/test_health.py": "def test_a(client):\n    client.get('/health')\n",
+        },
+    )
+
+    output = IntegrationTestRunner().run(repo_path, exclude_paths=[]).raw_output
+
+    assert _routes(output) == (["health"], ["health"])

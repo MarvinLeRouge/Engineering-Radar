@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from radar_audit.runner import RawToolOutput
+from radar_audit.runners.api_routes import PrefixCache, declared_groups, reached_groups
 from radar_audit.runners.integration_signals import (
     FixtureCache,
     js_signal,
@@ -21,6 +22,7 @@ from radar_audit.runners.shared import is_skipped
 _PLAYWRIGHT_IMPORT = re.compile(r"""(from\s+|require\(\s*)['"]@playwright/test['"]""")
 _JS_SUFFIXES = frozenset({".js", ".ts", ".jsx", ".tsx"})
 _E2E_DIRNAMES = frozenset({"e2e", "smoke"})
+_TEST_DIRNAMES = frozenset({"test", "tests", "__tests__"})
 # Client-side only: full-stack frameworks (Next, Nuxt, Astro) can serve API routes.
 _FRONTEND_FRAMEWORKS = frozenset({"vue", "react", "svelte", "@angular/core"})
 _SERVER_FRAMEWORKS = frozenset({"fastify", "express", "@nestjs/core", "koa", "hono"})
@@ -34,53 +36,90 @@ class IntegrationTestRunner:
     """
 
     tool_name = "integration-test-heuristic"
-    tool_version = "2.0.0"
+    tool_version = "2.1.0"
     supported_stacks: frozenset[str] = frozenset({"python", "javascript", "php"})
     scope: Literal["repo", "subproject"] = "repo"
     timeout_s = 30
 
     def run(self, target_path: Path, exclude_paths: list[Path]) -> RawToolOutput:
-        """Classifies each test file as integration or unit, keeping the signal that decided."""
+        """Classifies each test file as integration or unit, keeping the signal that decided,
+        and lists the API route groups the code declares and integration tests reach."""
         start = time.monotonic()
-
-        files: list[dict[str, object]] = []
-        excluded = {"e2e_or_smoke": 0, "frontend": 0}
-        package_cache: dict[Path, frozenset[str]] = {}
-        fixture_cache: FixtureCache = {}
-        for file_path in sorted(target_path.rglob("*")):
-            if not file_path.is_file():
-                continue
-            if is_skipped(file_path, target_path, exclude_paths) or not _is_test_file(file_path):
-                continue
-            # e2e has its own criterion, and frontend tests would dilute the backend ratio.
-            reason = _exclusion_reason(file_path, target_path, package_cache)
-            if reason is not None:
-                excluded[reason] += 1
-                continue
-            signal = _signal(file_path, target_path, fixture_cache)
-            files.append(
-                {
-                    "path": str(file_path.relative_to(target_path)),
-                    "is_integration": signal is not None,
-                    "signal": signal,
-                }
-            )
-
-        total = len(files)
-        integration = sum(1 for f in files if f["is_integration"])
+        paths = _walk(target_path, exclude_paths)
+        declared = _declared_route_groups([p for p in paths if not _is_test_file(p)], target_path)
+        files, excluded = _classify_tests([p for p in paths if _is_test_file(p)], target_path)
+        reached = _reached_route_groups(files, target_path)
 
         duration_ms = int((time.monotonic() - start) * 1000)
         return RawToolOutput(
             command=f"integration-test-walk {target_path}",
             raw_output={
-                "total_test_files": total,
-                "integration_test_files": integration,
+                "total_test_files": len(files),
+                "integration_test_files": sum(1 for f in files if f["is_integration"]),
                 "excluded": excluded,
                 "files": files,
+                "route_groups": sorted(declared),
+                "reached_route_groups": sorted(declared & reached),
             },
             exit_code=0,
             duration_ms=duration_ms,
         )
+
+
+def _walk(target_path: Path, exclude_paths: list[Path]) -> list[Path]:
+    return [
+        p
+        for p in sorted(target_path.rglob("*"))
+        if p.is_file() and not is_skipped(p, target_path, exclude_paths)
+    ]
+
+
+def _reached_route_groups(files: list[dict[str, object]], target_path: Path) -> set[str]:
+    reached: set[str] = set()
+    for entry in files:
+        if entry["is_integration"]:
+            reached |= reached_groups(_read(target_path / str(entry["path"])))
+    return reached
+
+
+def _declared_route_groups(source_files: list[Path], target_path: Path) -> set[str]:
+    """API route groups declared by source files outside test directories."""
+    prefix_cache: PrefixCache = {}
+    package_cache: dict[Path, frozenset[str]] = {}
+    declared: set[str] = set()
+    for file_path in source_files:
+        if _TEST_DIRNAMES & {part.lower() for part in file_path.relative_to(target_path).parts}:
+            continue
+        # A frontend's HTTP client or router (`router.get('/users')`) declares no API.
+        if _exclusion_reason(file_path, target_path, package_cache) is not None:
+            continue
+        declared |= declared_groups(file_path, _read(file_path), prefix_cache)
+    return declared
+
+
+def _classify_tests(
+    test_files: list[Path], target_path: Path
+) -> tuple[list[dict[str, object]], dict[str, int]]:
+    """Backend test files with their integration signal, and the counts left out."""
+    files: list[dict[str, object]] = []
+    excluded = {"e2e_or_smoke": 0, "frontend": 0}
+    package_cache: dict[Path, frozenset[str]] = {}
+    fixture_cache: FixtureCache = {}
+    for file_path in test_files:
+        # e2e has its own criterion, and frontend tests would dilute the backend ratio.
+        reason = _exclusion_reason(file_path, target_path, package_cache)
+        if reason is not None:
+            excluded[reason] += 1
+            continue
+        signal = _signal(file_path, target_path, fixture_cache)
+        files.append(
+            {
+                "path": str(file_path.relative_to(target_path)),
+                "is_integration": signal is not None,
+                "signal": signal,
+            }
+        )
+    return files, excluded
 
 
 def _is_test_file(file_path: Path) -> bool:
