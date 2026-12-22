@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import ast
+import json
+import re
 import time
 from pathlib import Path
 from typing import Literal
@@ -9,12 +12,18 @@ from typing import Literal
 from radar_audit.runner import RawToolOutput
 from radar_audit.runners.shared import is_skipped
 
+_PLAYWRIGHT_IMPORT = re.compile(r"""(from\s+|require\(\s*)['"]@playwright/test['"]""")
+_E2E_DIRNAMES = frozenset({"e2e", "smoke"})
+# Client-side only: full-stack frameworks (Next, Nuxt, Astro) can serve API routes.
+_FRONTEND_FRAMEWORKS = frozenset({"vue", "react", "svelte", "@angular/core"})
+_SERVER_FRAMEWORKS = frozenset({"fastify", "express", "@nestjs/core", "koa", "hono"})
+
 
 class IntegrationTestRunner:
     """Cross-stack filesystem heuristic classifying test files as integration or unit
     (criterion 3.2). No tool produces this signal directly -- see design spec §3.
-    Runs once per repo (scope="repo"): a monorepo's Python/JS/PHP integration ratios
-    are combined into one repo-wide figure.
+    Runs once per repo (scope="repo"): a monorepo's backend Python/JS/PHP test files are
+    combined into one figure; e2e, smoke and frontend test files are counted apart.
     """
 
     tool_name = "integration-test-heuristic"
@@ -28,6 +37,8 @@ class IntegrationTestRunner:
         start = time.monotonic()
 
         files: list[dict[str, object]] = []
+        excluded = {"e2e_or_smoke": 0, "frontend": 0}
+        package_cache: dict[Path, frozenset[str]] = {}
         for file_path in sorted(target_path.rglob("*")):
             if not file_path.is_file():
                 continue
@@ -35,6 +46,11 @@ class IntegrationTestRunner:
                 continue
             classification = self._classify(file_path, target_path)
             if classification is None:
+                continue
+            # e2e has its own criterion, and frontend tests would dilute the backend ratio.
+            reason = _exclusion_reason(file_path, target_path, package_cache)
+            if reason is not None:
+                excluded[reason] += 1
                 continue
             files.append(
                 {
@@ -52,6 +68,7 @@ class IntegrationTestRunner:
             raw_output={
                 "total_test_files": total,
                 "integration_test_files": integration,
+                "excluded": excluded,
                 "files": files,
             },
             exit_code=0,
@@ -76,11 +93,7 @@ class IntegrationTestRunner:
             return None
         if "integration" in parts:
             return True
-        try:
-            content = file_path.read_text(errors="ignore")
-        except OSError:
-            content = ""
-        return "@pytest.mark.integration" in content
+        return _has_integration_marker(_read(file_path))
 
     def _classify_js(self, file_path: Path, parts: tuple[str, ...]) -> bool | None:
         name = file_path.name
@@ -98,3 +111,94 @@ class IntegrationTestRunner:
         if "tests" not in {p.lower() for p in parts}:
             return None
         return "Feature" in parts
+
+
+def _exclusion_reason(
+    file_path: Path, target_path: Path, package_cache: dict[Path, frozenset[str]]
+) -> str | None:
+    """Why a test file stays out of the backend ratio, or None when it counts."""
+    directories = {part.lower() for part in file_path.relative_to(target_path).parts[:-1]}
+    if _E2E_DIRNAMES & directories:
+        return "e2e_or_smoke"
+    if file_path.suffix == ".py" or file_path.suffix == ".php":
+        return None
+    if _PLAYWRIGHT_IMPORT.search(_read(file_path)):
+        return "e2e_or_smoke"
+    directory = file_path.parent
+    if directory not in package_cache:
+        package_cache[directory] = _nearest_package_dependencies(directory, target_path)
+    dependencies = package_cache[directory]
+    if dependencies & _FRONTEND_FRAMEWORKS and not dependencies & _SERVER_FRAMEWORKS:
+        return "frontend"
+    return None
+
+
+def _read(file_path: Path) -> str:
+    try:
+        return file_path.read_text(errors="ignore")
+    except OSError:
+        return ""
+
+
+def _has_integration_marker(source: str) -> bool:
+    """A `pytest.mark.integration` decorator, or a module-level `pytestmark` holding it;
+    the marker written in a string or a comment does not count."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError, ValueError:
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if any(_is_integration_mark(d) for d in node.decorator_list):
+                return True
+    for statement in tree.body:
+        value = _pytestmark_value(statement)
+        if value is not None and any(_is_integration_mark(n) for n in ast.walk(value)):
+            return True
+    return False
+
+
+def _pytestmark_value(statement: ast.stmt) -> ast.expr | None:
+    if isinstance(statement, ast.Assign) and any(
+        isinstance(t, ast.Name) and t.id == "pytestmark" for t in statement.targets
+    ):
+        return statement.value
+    if (
+        isinstance(statement, ast.AnnAssign)
+        and isinstance(statement.target, ast.Name)
+        and statement.target.id == "pytestmark"
+    ):
+        return statement.value
+    return None
+
+
+def _is_integration_mark(node: ast.AST) -> bool:
+    if isinstance(node, ast.Call):
+        node = node.func
+    return ast.unparse(node) == "pytest.mark.integration"
+
+
+def _nearest_package_dependencies(directory: Path, target_path: Path) -> frozenset[str]:
+    """Dependency names of the package.json closest to `directory`, within the repository."""
+    while True:
+        package_json = directory / "package.json"
+        if package_json.is_file():
+            return _package_dependencies(package_json)
+        if directory == target_path or target_path not in directory.parents:
+            return frozenset()
+        directory = directory.parent
+
+
+def _package_dependencies(package_json: Path) -> frozenset[str]:
+    try:
+        data = json.loads(package_json.read_text(encoding="utf-8"))
+    except OSError, UnicodeDecodeError, json.JSONDecodeError:
+        return frozenset()
+    if not isinstance(data, dict):
+        return frozenset()
+    names: set[str] = set()
+    for key in ("dependencies", "devDependencies"):
+        section = data.get(key)
+        if isinstance(section, dict):
+            names.update(section)
+    return frozenset(names)

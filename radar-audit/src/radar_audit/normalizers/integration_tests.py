@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from radar_core.enums import Confidence, FindingSeverity
 from radar_core.models.audit import ToolResult
 from radar_core.models.methodology import Criterion
@@ -29,7 +31,8 @@ def normalize_integration_tests(
     tool_result = relevant[0]
     total = tool_result.raw_output.get("total_test_files", 0)
     if total == 0:
-        # No tests at all is already carried by criterion 3.1 -- not penalized twice.
+        # No backend test files: no tests at all is carried by 3.1, and a repo whose only
+        # tests are frontend or e2e has no backend for integration tests to exercise.
         return None
 
     integration = tool_result.raw_output.get("integration_test_files", 0)
@@ -42,7 +45,7 @@ def normalize_integration_tests(
             scoring_run,
             criterion,
             FindingSeverity.MEDIUM if integration == 0 else FindingSeverity.LOW,
-            f"{integration} of {total} test files are integration tests ({ratio_percent:.0f}%)",
+            _description(integration, total, ratio_percent, tool_result.raw_output),
             "Add integration tests exercising real components together; the next band "
             f"starts above {target:.0f}% of test files (above 50% scores 10).",
             "integration-test-ratio-below-target",
@@ -64,3 +67,24 @@ def _band_value(ratio_percent: float) -> float:
     if ratio_percent <= 50.0:
         return 8.0
     return 10.0
+
+
+def _description(
+    integration: int, total: int, ratio_percent: float, raw_output: dict[str, Any]
+) -> str:
+    text = (
+        f"{integration} of {total} backend test files are integration tests ({ratio_percent:.0f}%)"
+    )
+    excluded = raw_output.get("excluded") or {}
+    left_out = [
+        f"{count} {label}"
+        for label, count in (
+            ("frontend", excluded.get("frontend", 0)),
+            ("e2e/smoke", excluded.get("e2e_or_smoke", 0)),
+        )
+        if count
+    ]
+    if left_out:
+        noun = "file" if sum(excluded.values()) == 1 else "files"
+        text += f", {' and '.join(left_out)} {noun} left out"
+    return text
