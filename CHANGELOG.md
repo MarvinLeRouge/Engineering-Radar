@@ -182,6 +182,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Discover JS workspace members as sub-projects (FEAT-058)
 - *(audit)* Run and score several repositories in one batch (FEAT-059)
 - *(api)* Sort the repository list by name (FEAT-060)
+- *(audit)* Classify integration tests by the real dependency reached (FEAT-054)
 
 ### 🐛 Bug Fixes
 

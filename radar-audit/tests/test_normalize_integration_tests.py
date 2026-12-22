@@ -182,3 +182,24 @@ def test_a_single_left_out_file_reads_in_the_singular(db_session):
 
     description = single_repo_level_finding(db_session, criterion).description
     assert description.endswith(", 1 e2e/smoke file left out")
+
+
+def test_finding_breaks_integration_files_down_by_signal(db_session):
+    audit, scoring_run, criterion = _setup(db_session)
+    tool_result = _tool_result(audit.id, total=40, integration=3)
+    tool_result.raw_output = {
+        **tool_result.raw_output,
+        "files": [
+            {"path": "a", "is_integration": True, "signal": "real-database"},
+            {"path": "b", "is_integration": True, "signal": "real-database"},
+            {"path": "c", "is_integration": True, "signal": "http-client"},
+            {"path": "d", "is_integration": False, "signal": None},
+        ],
+    }
+    db_session.add(tool_result)
+    db_session.commit()
+
+    normalize_integration_tests(db_session, scoring_run, criterion, [tool_result])
+
+    description = single_repo_level_finding(db_session, criterion).description
+    assert description.endswith("(by signal: 2 real database, 1 HTTP client)")

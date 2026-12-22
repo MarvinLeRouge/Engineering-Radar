@@ -252,3 +252,286 @@ def test_only_frontend_tests_leaves_nothing_to_count(tmp_path):
     )
 
     assert (output["total_test_files"], output["excluded"]["frontend"]) == (0, 1)
+
+
+def _signals(output):
+    return {f["path"]: f["signal"] for f in output["files"]}
+
+
+_DB_CONFTEST = """\
+import pytest
+from alembic import command
+
+
+def _migrate(url):
+    command.upgrade(url, "head")
+
+
+@pytest.fixture
+def db_session(tmp_path):
+    _migrate(f"sqlite:///{tmp_path}/t.db")
+    yield object()
+
+
+@pytest.fixture
+def client(db_session):
+    from fastapi.testclient import TestClient
+    yield TestClient(object())
+
+
+@pytest.fixture
+def plain():
+    return 1
+"""
+
+
+def test_a_conftest_fixture_creating_a_real_database_classifies_its_users(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "tests/conftest.py": _DB_CONFTEST,
+            "tests/test_store.py": "def test_store(db_session): pass\n",
+            "tests/api/test_routes.py": "def test_route(client): pass\n",
+            "tests/test_used.py": (
+                "import pytest\n\n@pytest.mark.usefixtures('db_session')\ndef test_x(): pass\n"
+            ),
+            "tests/test_pure.py": "def test_pure(plain): pass\n",
+        },
+    )
+
+    assert _signals(output) == {
+        "tests/api/test_routes.py": "real-database",
+        "tests/test_pure.py": None,
+        "tests/test_store.py": "real-database",
+        "tests/test_used.py": "real-database",
+    }
+
+
+def test_an_http_client_counts_only_without_mocks(tmp_path):
+    client = "from fastapi.testclient import TestClient\nclient = TestClient(app)\n"
+    output = _run(
+        tmp_path,
+        {
+            "tests/test_real.py": client + "def test_a(): pass\n",
+            "tests/test_mocked.py": (
+                "from unittest.mock import patch\n" + client + "def test_a(): pass\n"
+            ),
+            "tests/test_overridden.py": (
+                client + "app.dependency_overrides[x] = y\ndef test_a(): pass\n"
+            ),
+        },
+    )
+
+    assert _signals(output) == {
+        "tests/test_mocked.py": None,
+        "tests/test_overridden.py": None,
+        "tests/test_real.py": "http-client",
+    }
+
+
+def test_a_real_database_counts_even_beside_mocks(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "tests/conftest.py": _DB_CONFTEST,
+            "tests/test_mix.py": (
+                "from unittest.mock import patch\n\ndef test_mix(db_session): pass\n"
+            ),
+        },
+    )
+
+    assert _signals(output) == {"tests/test_mix.py": "real-database"}
+
+
+def test_js_backend_signals_and_nest_e2e_spec_files(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "api/package.json": '{"dependencies": {"@nestjs/core": "11"}}',
+            "api/test/app.e2e-spec.ts": "import request from 'supertest'\n",
+            "api/test/mocked.e2e-spec.ts": "import request from 'supertest'\njest.mock('./db')\n",
+            "api/src/repo.test.ts": (
+                "import { PrismaClient } from '@prisma/client'\nconst db = new PrismaClient()\n"
+            ),
+            "api/src/pure.test.ts": "test('x', () => {})\n",
+        },
+    )
+
+    assert _signals(output) == {
+        "api/src/pure.test.ts": None,
+        "api/src/repo.test.ts": "real-database",
+        "api/test/app.e2e-spec.ts": "http-client",
+        "api/test/mocked.e2e-spec.ts": None,
+    }
+
+
+def test_php_signals_and_name_based_rules_keep_their_label(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "tests/Unit/RepoTest.php": "<?php\nuse RefreshDatabase;\n",
+            "tests/Unit/HttpTest.php": "<?php\n$this->getJson('/api/x');\n",
+            "tests/Unit/PureTest.php": "<?php\n",
+            "tests/Feature/FlowTest.php": "<?php\n",
+            "tests/integration/test_flow.py": "def test_x(): pass\n",
+            "tests/test_marked.py": (
+                "import pytest\n\n@pytest.mark.integration\ndef test_x(): pass\n"
+            ),
+        },
+    )
+
+    assert _signals(output) == {
+        "tests/Feature/FlowTest.php": "directory",
+        "tests/Unit/HttpTest.php": "http-client",
+        "tests/Unit/PureTest.php": None,
+        "tests/Unit/RepoTest.php": "real-database",
+        "tests/integration/test_flow.py": "directory",
+        "tests/test_marked.py": "marker",
+    }
+    assert output["integration_test_files"] == 5
+
+
+def test_database_words_in_strings_or_comments_do_not_count(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "tests/test_paths.py": (
+                "# runs alembic migrations? no: create_engine( is only text\n"
+                "PATH = 'radar-core/alembic/env.py'\n"
+                "SRC = 'command.upgrade(cfg)\\ncreate_engine(url)'\n"
+                "def test_x(monkeypatch):\n"
+                "    monkeypatch.setenv('DB', 'sqlite:///x.db')\n"
+            ),
+        },
+    )
+
+    assert _signals(output) == {"tests/test_paths.py": None}
+
+
+def test_python_mock_forms_and_http_verbs(tmp_path):
+    client = "from fastapi.testclient import TestClient\nclient = TestClient(app)\n"
+    output = _run(
+        tmp_path,
+        {
+            "tests/test_module_mock.py": "from unittest import mock\n" + client,
+            "tests/test_mocker.py": client + "def test_a(mocker): pass\n",
+            "tests/test_patch_verb.py": client + "def test_a():\n    client.patch('/x')\n",
+        },
+    )
+
+    assert _signals(output) == {
+        "tests/test_mocker.py": None,
+        "tests/test_module_mock.py": None,
+        "tests/test_patch_verb.py": "http-client",
+    }
+
+
+def test_a_mocking_conftest_fixture_disqualifies_the_http_client(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "tests/conftest.py": (
+                "import pytest\nfrom fastapi.testclient import TestClient\n\n"
+                "@pytest.fixture\ndef client():\n"
+                "    app.dependency_overrides[svc] = fake\n    return TestClient(app)\n"
+            ),
+            "tests/test_api.py": "def test_a(client): pass\n",
+        },
+    )
+
+    assert _signals(output) == {"tests/test_api.py": None}
+
+
+def test_fixture_resolution_forms(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "tests/conftest.py": (
+                "import pytest\nimport pytest_asyncio\nfrom sqlalchemy import create_engine\n\n"
+                "@pytest.fixture\ndef db():\n    return create_engine('sqlite://')\n\n"
+                "@pytest.fixture(name='store')\ndef _store_fixture():\n"
+                "    return create_engine('sqlite://')\n\n"
+                "@pytest_asyncio.fixture\nasync def adb():\n"
+                "    return create_engine('sqlite://')\n\n"
+                "@pytest.fixture\ndef a(b): pass\n\n@pytest.fixture\ndef b(a): pass\n"
+            ),
+            "tests/sub/conftest.py": (
+                "import pytest\n\n@pytest.fixture\ndef db(db):\n    return db\n"
+            ),
+            "tests/sub/test_override.py": "def test_x(db): pass\n",
+            "tests/test_alias.py": "def test_x(store): pass\n",
+            "tests/test_async.py": "async def test_x(adb): pass\n",
+            "tests/test_dynamic.py": "def test_x(request):\n    request.getfixturevalue('db')\n",
+            "tests/test_pytestmark.py": (
+                "import pytest\npytestmark = pytest.mark.usefixtures('db')\ndef test_x(): pass\n"
+            ),
+            "tests/test_cycle.py": "def test_x(a): pass\n",
+        },
+    )
+
+    assert _signals(output) == {
+        "tests/sub/test_override.py": "real-database",
+        "tests/test_alias.py": "real-database",
+        "tests/test_async.py": "real-database",
+        "tests/test_cycle.py": None,
+        "tests/test_dynamic.py": "real-database",
+        "tests/test_pytestmark.py": "real-database",
+    }
+
+
+def test_an_autouse_database_fixture_classifies_every_test_below_it(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "tests/conftest.py": (
+                "import pytest\nfrom alembic import command\n\n"
+                "@pytest.fixture(autouse=True)\ndef migrated():\n    command.upgrade(cfg, 'head')\n"
+            ),
+            "tests/test_any.py": "def test_x(): pass\n",
+        },
+    )
+
+    assert _signals(output) == {"tests/test_any.py": "real-database"}
+
+
+def test_js_signals_need_real_construction_and_own_code_mocks(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "api/package.json": '{"dependencies": {"fastify": "5"}}',
+            "api/src/typed.test.ts": (
+                "import type { PrismaClient } from '@prisma/client'\nconst db = { q: jest.fn() }\n"
+            ),
+            "api/src/sentry.test.ts": (
+                "import request from 'supertest'\njest.mock('@sentry/core')\n"
+            ),
+            "api/src/inject.test.ts": "const res = await app.inject({ url: '/health' })\n",
+            "api/src/di.test.ts": "const svc = TestBed.inject(Service)\n",
+            "api/src/worker.test.ts": "const pool = new Pool(4)\n",
+            "api/src/pg.test.ts": "import { Pool } from 'pg'\nconst pool = new Pool()\n",
+        },
+    )
+
+    assert _signals(output) == {
+        "api/src/di.test.ts": None,
+        "api/src/inject.test.ts": "http-client",
+        "api/src/pg.test.ts": "real-database",
+        "api/src/sentry.test.ts": "http-client",
+        "api/src/typed.test.ts": None,
+        "api/src/worker.test.ts": None,
+    }
+
+
+def test_php_chained_http_calls_and_migration_traits(tmp_path):
+    output = _run(
+        tmp_path,
+        {
+            "tests/Unit/AuthTest.php": "<?php\n$this->actingAs($u)->get('/me');\n",
+            "tests/Unit/MigrateTest.php": "<?php\nuse DatabaseMigrations;\n",
+        },
+    )
+
+    assert _signals(output) == {
+        "tests/Unit/AuthTest.php": "http-client",
+        "tests/Unit/MigrateTest.php": "real-database",
+    }

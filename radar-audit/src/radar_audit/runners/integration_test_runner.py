@@ -10,9 +10,16 @@ from pathlib import Path
 from typing import Literal
 
 from radar_audit.runner import RawToolOutput
+from radar_audit.runners.integration_signals import (
+    FixtureCache,
+    js_signal,
+    php_signal,
+    python_signal,
+)
 from radar_audit.runners.shared import is_skipped
 
 _PLAYWRIGHT_IMPORT = re.compile(r"""(from\s+|require\(\s*)['"]@playwright/test['"]""")
+_JS_SUFFIXES = frozenset({".js", ".ts", ".jsx", ".tsx"})
 _E2E_DIRNAMES = frozenset({"e2e", "smoke"})
 # Client-side only: full-stack frameworks (Next, Nuxt, Astro) can serve API routes.
 _FRONTEND_FRAMEWORKS = frozenset({"vue", "react", "svelte", "@angular/core"})
@@ -27,35 +34,35 @@ class IntegrationTestRunner:
     """
 
     tool_name = "integration-test-heuristic"
-    tool_version = "1.0.0"
+    tool_version = "2.0.0"
     supported_stacks: frozenset[str] = frozenset({"python", "javascript", "php"})
     scope: Literal["repo", "subproject"] = "repo"
     timeout_s = 30
 
     def run(self, target_path: Path, exclude_paths: list[Path]) -> RawToolOutput:
-        """Classifies each test file as integration or unit using filesystem heuristics."""
+        """Classifies each test file as integration or unit, keeping the signal that decided."""
         start = time.monotonic()
 
         files: list[dict[str, object]] = []
         excluded = {"e2e_or_smoke": 0, "frontend": 0}
         package_cache: dict[Path, frozenset[str]] = {}
+        fixture_cache: FixtureCache = {}
         for file_path in sorted(target_path.rglob("*")):
             if not file_path.is_file():
                 continue
-            if is_skipped(file_path, target_path, exclude_paths):
-                continue
-            classification = self._classify(file_path, target_path)
-            if classification is None:
+            if is_skipped(file_path, target_path, exclude_paths) or not _is_test_file(file_path):
                 continue
             # e2e has its own criterion, and frontend tests would dilute the backend ratio.
             reason = _exclusion_reason(file_path, target_path, package_cache)
             if reason is not None:
                 excluded[reason] += 1
                 continue
+            signal = _signal(file_path, target_path, fixture_cache)
             files.append(
                 {
                     "path": str(file_path.relative_to(target_path)),
-                    "is_integration": classification,
+                    "is_integration": signal is not None,
+                    "signal": signal,
                 }
             )
 
@@ -75,42 +82,38 @@ class IntegrationTestRunner:
             duration_ms=duration_ms,
         )
 
-    def _classify(self, file_path: Path, target_path: Path) -> bool | None:
-        parts = file_path.relative_to(target_path).parts
-        suffix = file_path.suffix
 
-        if suffix == ".py":
-            return self._classify_python(file_path, parts)
-        if suffix in {".js", ".ts", ".jsx", ".tsx"}:
-            return self._classify_js(file_path, parts)
-        if suffix == ".php":
-            return self._classify_php(file_path, parts)
-        return None
+def _is_test_file(file_path: Path) -> bool:
+    name, stem, suffix = file_path.name, file_path.stem, file_path.suffix
+    if suffix == ".py":
+        return name.startswith("test_") or name.endswith("_test.py")
+    if suffix in _JS_SUFFIXES:
+        # `.e2e-spec` is NestJS's name for its in-process HTTP tests (supertest).
+        return ".test" in stem or ".spec" in stem or stem.endswith(".e2e-spec")
+    if suffix == ".php":
+        return name.endswith("Test.php") and "tests" in {p.lower() for p in file_path.parts}
+    return False
 
-    def _classify_python(self, file_path: Path, parts: tuple[str, ...]) -> bool | None:
-        name = file_path.name
-        if not (name.startswith("test_") or name.endswith("_test.py")):
-            return None
-        if "integration" in parts:
-            return True
-        return _has_integration_marker(_read(file_path))
 
-    def _classify_js(self, file_path: Path, parts: tuple[str, ...]) -> bool | None:
-        name = file_path.name
-        stem = file_path.stem
-        if ".test" not in stem and ".spec" not in stem:
-            return None
-        if "integration" in parts:
-            return True
-        return ".integration.test" in name or ".integration.spec" in name
-
-    def _classify_php(self, file_path: Path, parts: tuple[str, ...]) -> bool | None:
-        name = file_path.name
-        if not name.endswith("Test.php"):
-            return None
-        if "tests" not in {p.lower() for p in parts}:
-            return None
-        return "Feature" in parts
+def _signal(file_path: Path, target_path: Path, fixture_cache: FixtureCache) -> str | None:
+    """Why a test file is an integration test (its location, name, marker, or the real
+    dependency it reaches), or None for a unit test."""
+    parts = file_path.relative_to(target_path).parts
+    suffix = file_path.suffix
+    if "integration" in parts or (suffix == ".php" and "Feature" in parts):
+        return "directory"
+    if suffix in _JS_SUFFIXES and (
+        ".integration.test" in file_path.name or ".integration.spec" in file_path.name
+    ):
+        return "name"
+    source = _read(file_path)
+    if suffix == ".py":
+        if _has_integration_marker(source):
+            return "marker"
+        return python_signal(file_path, source, target_path, fixture_cache)
+    if suffix in _JS_SUFFIXES:
+        return js_signal(source)
+    return php_signal(source)
 
 
 def _exclusion_reason(
@@ -135,7 +138,7 @@ def _exclusion_reason(
 
 def _read(file_path: Path) -> str:
     try:
-        return file_path.read_text(errors="ignore")
+        return file_path.read_text(encoding="utf-8-sig", errors="ignore")
     except OSError:
         return ""
 
