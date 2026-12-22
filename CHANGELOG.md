@@ -316,6 +316,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Count tsc exit code 2 when it reports type errors (FIX-048)
 - *(audit)* Honor false positives in Traefik parity (FIX-049)
 - *(audit)* Count only real backend integration tests (FIX-037)
+- *(audit)* Drop vulture findings on framework-used names (FIX-050)
 
 ### 🚜 Refactor
 

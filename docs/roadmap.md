@@ -212,6 +212,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [ ] CHORE-021 - Spread the 7-day Dependabot cooldown (CHORE-020) to project-templates and the 9 other portfolio repositories, which all carry the `dependabot-missing-cooldown` SAST finding
 - [x] DOCS-018 - Record the 5.1 method review and the Dependabot cooldown rollout as roadmap lines
 - [x] FIX-049 - Reverse proxy parity (7.2) ignored human verdicts: a service routed on one side only and marked false positive (radar-api and its dashboard, local tools by design per ADR 0014) still lowered the score; such services now leave the parity ratio, and N/A when none is left
+- [x] FIX-050 - Dead code (5.2) flagged names a framework uses without a visible call: vulture findings on Pydantic/SQLModel fields (bases resolved through the project's own classes), SQLAlchemy `TypeDecorator` members and `[project.scripts]` entry points are dropped, with the count per reason kept in the tool output (Engineering-Radar: 44 findings dropped, radar-online 12 -> 1)
 - [x] CHORE-016 - Ignore `*.log` files, so a stray local audit log no longer marks every self-audit as dirty
 - [x] CHORE-015 - Align the dashboard Node runtime on 26 LTS (CI, engines, @types/node, @tsconfig/node26)
 - [x] CI-003 - Move the last GitHub Actions to their current major (create-pull-request 8, pnpm/action-setup 6), changelog workflow on Node 26, single Dependabot actions group

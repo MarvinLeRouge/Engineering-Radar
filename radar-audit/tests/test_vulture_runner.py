@@ -153,3 +153,23 @@ def test_reports_paths_relative_to_the_target_whatever_the_callers_cwd(tmp_path,
     result = VultureRunner().run(repo_path / "backend", exclude_paths=[])
 
     assert {f["file"] for f in result.raw_output["findings"]} == {"src/a.py"}
+
+
+def test_drops_serialized_model_fields_and_reports_the_count(tmp_path):
+    repo_path = tmp_path / "repo"
+    init_git_repo(
+        repo_path,
+        files={
+            "src/a.py": (
+                "from pydantic import BaseModel\n\n\nclass Out(BaseModel):\n    shown: str\n\n\n"
+                "def unused_helper():\n    return Out\n"
+            )
+        },
+    )
+
+    result = VultureRunner().run(repo_path / "src", exclude_paths=[])
+
+    names = {f["name"] for f in result.raw_output["findings"]}
+    assert "shown" not in names
+    assert "unused_helper" in names
+    assert result.raw_output["filtered"] == {"model_field": 1}

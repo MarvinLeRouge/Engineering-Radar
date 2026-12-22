@@ -13,6 +13,7 @@ from radar_audit.runners.shared import (
     run_timed,
     tool_output,
 )
+from radar_audit.runners.vulture_filters import drop_framework_findings
 from radar_audit.scope import MIGRATIONS, exclusion_glob
 
 # Symbols a framework wires by decorator or reads by name are used even if no code calls them.
@@ -52,7 +53,7 @@ class VultureRunner:
     """Runs vulture's dead-code detection (criterion 5.2, Python)."""
 
     tool_name = "vulture"
-    tool_version = "1.0.0"
+    tool_version = "1.1.0"
     supported_stacks: frozenset[str] = frozenset({"python"})
     scope: Literal["repo", "subproject"] = "subproject"
     # Tests stay analyzed: code used only by tests is not dead (dead_code drops test findings).
@@ -106,5 +107,8 @@ class VultureRunner:
                 )
 
         relativize_file_field(findings, target_path)
+        kept, filtered = drop_framework_findings(findings, target_path)
 
-        return tool_output(command, {"findings": findings}, completed, duration_ms)
+        return tool_output(
+            command, {"findings": kept, "filtered": filtered}, completed, duration_ms
+        )
