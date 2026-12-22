@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 from radar_core.enums import Confidence, FindingSeverity
@@ -13,6 +14,13 @@ from sqlmodel import Session
 from radar_audit.normalizers.shared import add_repo_level_finding, save_criterion_score
 
 _BAND_UPPER_BOUNDS = (0.0, 10.0, 25.0, 50.0)
+_SIGNAL_LABELS = {
+    "directory": "directory",
+    "name": "name",
+    "marker": "marker",
+    "real-database": "real database",
+    "http-client": "HTTP client",
+}
 
 
 def normalize_integration_tests(
@@ -87,4 +95,10 @@ def _description(
     if left_out:
         noun = "file" if sum(excluded.values()) == 1 else "files"
         text += f", {' and '.join(left_out)} {noun} left out"
+    signals = Counter(f.get("signal") for f in raw_output.get("files", []) if f.get("signal"))
+    if signals:
+        breakdown = ", ".join(
+            f"{signals[key]} {label}" for key, label in _SIGNAL_LABELS.items() if signals[key]
+        )
+        text += f" (by signal: {breakdown})"
     return text
