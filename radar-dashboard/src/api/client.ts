@@ -131,7 +131,7 @@ export interface EvidenceCandidate {
 }
 
 /** One category as sent to radar-online: never a criterion, finding or severity count. */
-export interface PublishedCategory {
+interface PublishedCategory {
   name: string
   order: number
   weight: number
