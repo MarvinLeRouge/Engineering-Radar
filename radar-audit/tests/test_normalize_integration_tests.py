@@ -2,7 +2,9 @@ from radar_audit.normalizers.integration_tests import normalize_integration_test
 from radar_audit.normalizers.shared import get_criterion, get_or_create_scoring_run
 from radar_audit.taxonomy.seed import seed_taxonomy
 from radar_core.models.audit import Audit, ToolResult
+from radar_core.models.finding import Recommendation
 from radar_core.models.repository import Repository
+from sqlmodel import select
 
 from tests.finding_helpers import no_findings, single_repo_level_finding
 
@@ -203,3 +205,69 @@ def test_finding_breaks_integration_files_down_by_signal(db_session):
 
     description = single_repo_level_finding(db_session, criterion).description
     assert description.endswith("(by signal: 2 real database, 1 HTTP client)")
+
+
+def _route_result(audit_id, groups, reached, total=10, integration=1):
+    tool_result = _tool_result(audit_id, total=total, integration=integration)
+    tool_result.raw_output = {
+        **tool_result.raw_output,
+        "route_groups": groups,
+        "reached_route_groups": reached,
+    }
+    return tool_result
+
+
+def test_an_api_is_scored_on_the_share_of_route_groups_reached(db_session):
+    audit, scoring_run, criterion = _setup(db_session)
+    expected = {0: 0.0, 1: 4.0, 2: 4.0, 3: 6.0, 4: 6.0, 5: 8.0, 6: 8.0, 7: 10.0, 8: 10.0}
+    groups = [f"g{i}" for i in range(8)]
+    values = {}
+    for reached in expected:
+        tool_result = _route_result(audit.id, groups, groups[:reached])
+        values[reached] = normalize_integration_tests(
+            db_session, scoring_run, criterion, [tool_result]
+        ).value
+
+    assert values == expected
+
+
+def test_the_finding_lists_the_route_groups_no_integration_test_reaches(db_session):
+    audit, scoring_run, criterion = _setup(db_session)
+    tool_result = _route_result(audit.id, ["auth", "photos", "quests", "search"], ["auth"])
+    db_session.add(tool_result)
+    db_session.commit()
+
+    normalize_integration_tests(db_session, scoring_run, criterion, [tool_result])
+
+    finding = single_repo_level_finding(db_session, criterion)
+    assert finding.description.startswith(
+        "1 of 4 API route groups reached by an integration test (25%); "
+        "not reached: /photos, /quests, /search"
+    )
+    recommendation = db_session.exec(
+        select(Recommendation).where(Recommendation.finding_id == finding.id)
+    ).one()
+    assert "/photos" in recommendation.text
+
+
+def test_every_route_group_reached_scores_ten_without_finding(db_session):
+    audit, scoring_run, criterion = _setup(db_session)
+    tool_result = _route_result(audit.id, ["auth"], ["auth"], total=40, integration=1)
+    db_session.add(tool_result)
+    db_session.commit()
+
+    score = normalize_integration_tests(db_session, scoring_run, criterion, [tool_result])
+
+    assert score.value == 10.0
+    assert no_findings(db_session, criterion)
+
+
+def test_without_api_routes_the_file_ratio_still_scores(db_session):
+    audit, scoring_run, criterion = _setup(db_session)
+    tool_result = _route_result(audit.id, [], [], total=10, integration=6)
+    db_session.add(tool_result)
+    db_session.commit()
+
+    score = normalize_integration_tests(db_session, scoring_run, criterion, [tool_result])
+
+    assert score.value == 10.0

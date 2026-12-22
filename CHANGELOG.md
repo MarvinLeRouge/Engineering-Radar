@@ -183,6 +183,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Run and score several repositories in one batch (FEAT-059)
 - *(api)* Sort the repository list by name (FEAT-060)
 - *(audit)* Classify integration tests by the real dependency reached (FEAT-054)
+- *(audit)* Score integration tests on API route groups reached (FEAT-055)
 
 ### 🐛 Bug Fixes
 
