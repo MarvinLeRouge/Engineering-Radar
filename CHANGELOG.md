@@ -317,6 +317,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Honor false positives in Traefik parity (FIX-049)
 - *(audit)* Count only real backend integration tests (FIX-037)
 - *(audit)* Drop vulture findings on framework-used names (FIX-050)
+- *(audit)* Count workspace member usage in dead code (FIX-051)
 
 ### 🚜 Refactor
 
