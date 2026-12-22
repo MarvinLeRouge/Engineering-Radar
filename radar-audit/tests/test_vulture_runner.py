@@ -173,3 +173,60 @@ def test_drops_serialized_model_fields_and_reports_the_count(tmp_path):
     assert "shown" not in names
     assert "unused_helper" in names
     assert result.raw_output["filtered"] == {"model_field": 1}
+
+
+_WORKSPACE_PYPROJECT = '[tool.uv.workspace]\nmembers = ["core", "packages/*"]\n'
+
+
+def test_names_used_by_another_workspace_member_are_not_dead(tmp_path):
+    repo_path = tmp_path / "repo"
+    init_git_repo(
+        repo_path,
+        files={
+            "pyproject.toml": _WORKSPACE_PYPROJECT,
+            "core/core/labels.py": "LABEL = 'quality'\nFORGOTTEN = 'x'\n",
+            "packages/api/api/routes.py": (
+                "from core.labels import LABEL\n\n\ndef api_only_dead():\n    return LABEL\n"
+            ),
+        },
+    )
+
+    result = VultureRunner().run(repo_path / "core", exclude_paths=[])
+
+    names = {f["name"] for f in result.raw_output["findings"]}
+    assert names == {"FORGOTTEN"}
+    assert all(not f["file"].startswith("..") for f in result.raw_output["findings"])
+
+
+def test_a_repository_without_workspace_analyzes_the_target_alone(tmp_path):
+    repo_path = tmp_path / "repo"
+    init_git_repo(
+        repo_path,
+        files={
+            "core/core/labels.py": "LABEL = 'quality'\n",
+            "api/api/routes.py": "from core.labels import LABEL\n\nprint(LABEL)\n",
+        },
+    )
+
+    result = VultureRunner().run(repo_path / "core", exclude_paths=[])
+
+    assert {f["name"] for f in result.raw_output["findings"]} == {"LABEL"}
+
+
+def test_a_broken_workspace_member_falls_back_to_the_target_alone(tmp_path):
+    repo_path = tmp_path / "repo"
+    init_git_repo(
+        repo_path,
+        files={
+            "pyproject.toml": (
+                '[tool.uv.workspace]\nmembers = ["core", "api", "/abs", "../out", ""]\n'
+            ),
+            "core/core/labels.py": "def add(a, b):\n    return a + b\n\n\nadd(1, 2)\n",
+            "api/api/broken.py": "def (:\n",
+        },
+    )
+
+    result = VultureRunner().run(repo_path / "core", exclude_paths=[])
+
+    assert result.exit_code == 0
+    assert result.raw_output["findings"] == []
