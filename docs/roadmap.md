@@ -213,12 +213,13 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] DOCS-019 - Add FEAT-064 (scores shown out of 100) to the roadmap
 - [x] DOCS-020 - Close FEAT-056 as won't do
 - [x] FEAT-065 - Badge JSON asks shields.io to cache it 10 minutes (`cacheSeconds: 600`, default 300), local and public badges
-- [ ] CHORE-021 - Spread the 7-day Dependabot cooldown (CHORE-020) to project-templates and the 9 other portfolio repositories, which all carry the `dependabot-missing-cooldown` SAST finding
+- [x] CHORE-021 - Spread the 7-day Dependabot cooldown (CHORE-020) to project-templates and the 10 other tracked repositories, which all carried the `dependabot-missing-cooldown` SAST finding (each under its own task ID; in HexaRot as its CHORE-022)
 - [x] DOCS-018 - Record the 5.1 method review and the Dependabot cooldown rollout as roadmap lines
 - [x] FIX-049 - Reverse proxy parity (7.2) ignored human verdicts: a service routed on one side only and marked false positive (radar-api and its dashboard, local tools by design per ADR 0014) still lowered the score; such services now leave the parity ratio, and N/A when none is left
 - [x] FIX-050 - Dead code (5.2) flagged names a framework uses without a visible call: vulture findings on Pydantic/SQLModel fields (bases resolved through the project's own classes), SQLAlchemy `TypeDecorator` members and `[project.scripts]` entry points are dropped, with the count per reason kept in the tool output (Engineering-Radar: 44 findings dropped, radar-online 12 -> 1)
 - [x] FIX-051 - Dead code (5.2) analyzed each uv workspace member alone, so a name used only by a sibling package was reported dead: vulture now also reads the other `[tool.uv.workspace]` members and keeps only the audited member's findings (Engineering-Radar radar-core: 13 -> 4 findings, 2 of them already dismissed)
 - [x] CHORE-022 - Dead code (5.2): stop exporting three dashboard API types used only in their own file (`PublishedCategory`, `PublicName`, `RepositorySummary`)
+- [ ] CHORE-023 - Clear the first portfolio-wide Dependabot sweep (2026-12-23): HiveMind runtime alerts (mysql2 via prisma, semver, minimatch), Stamped audit gate on a pillow CVE without a fix, dev-only `glob`/`minimatch` pulled by `js-beautify` and eslint in GeoChallenge-Tracker, Stamped, Summit-Stats and Triton (HexaRot: its own CHORE-023), same override in project-templates
 - [x] CHORE-016 - Ignore `*.log` files, so a stray local audit log no longer marks every self-audit as dirty
 - [x] CHORE-015 - Align the dashboard Node runtime on 26 LTS (CI, engines, @types/node, @tsconfig/node26)
 - [x] CI-003 - Move the last GitHub Actions to their current major (create-pull-request 8, pnpm/action-setup 6), changelog workflow on Node 26, single Dependabot actions group

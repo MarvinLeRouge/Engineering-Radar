@@ -469,6 +469,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(roadmap)* Add the 5.1 churn rework and cooldown rollout (DOCS-018)
 - *(roadmap)* Add scores shown out of 100 (DOCS-019)
 - *(roadmap)* Close FEAT-056 as won't do (DOCS-020)
+- *(roadmap)* Close the Dependabot cooldown rollout (CHORE-021)
 
 ### 🎨 Styling
 
