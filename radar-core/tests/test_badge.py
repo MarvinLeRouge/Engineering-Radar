@@ -27,6 +27,7 @@ def test_badge_serializes_to_the_shields_io_endpoint_shape():
         "label": "quality",
         "message": "74/100",
         "color": "green",
+        "cacheSeconds": 600,
     }
 
 

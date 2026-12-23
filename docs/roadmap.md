@@ -212,6 +212,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] FEAT-064 - Show scores out of 100 everywhere a person reads them: `89/100` in the public and local badges, `89` in the gauges of the private and public reports (global, categories and criteria, anchors 0/20/.../100), score history on a 0-100 axis. Scores stay stored, served and published on 0 to 10 (no migration, publication contract unchanged, color bands unchanged); conversion at display only, through one shared badge message and one dashboard formatter. A percentage was set aside: it reads as a proportion, like test coverage
 - [x] DOCS-019 - Add FEAT-064 (scores shown out of 100) to the roadmap
 - [x] DOCS-020 - Close FEAT-056 as won't do
+- [x] FEAT-065 - Badge JSON asks shields.io to cache it 10 minutes (`cacheSeconds: 600`, default 300), local and public badges
 - [ ] CHORE-021 - Spread the 7-day Dependabot cooldown (CHORE-020) to project-templates and the 9 other portfolio repositories, which all carry the `dependabot-missing-cooldown` SAST finding
 - [x] DOCS-018 - Record the 5.1 method review and the Dependabot cooldown rollout as roadmap lines
 - [x] FIX-049 - Reverse proxy parity (7.2) ignored human verdicts: a service routed on one side only and marked false positive (radar-api and its dashboard, local tools by design per ADR 0014) still lowered the score; such services now leave the parity ratio, and N/A when none is left
