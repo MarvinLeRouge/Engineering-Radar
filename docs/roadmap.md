@@ -142,7 +142,7 @@ Not yet decomposed into tasks; task IDs assigned when planning starts for this s
 - [x] FIX-037 - Integration tests (3.2): stop the false positive (a `@pytest.mark.integration` string in a file counted as a marker) and the dilution of the ratio by frontend, e2e and smoke test files: e2e and smoke left out, ratio computed over backend subprojects only
 - [x] FEAT-054 - Integration tests (3.2): classify a test file as integration from the real dependency it reaches (a real database, an HTTP client on the app without mocked services, Laravel `RefreshDatabase` and HTTP tests), not only from its name or folder; the signal that classified each file is kept for findings
 - [x] FEAT-055 - Integration tests (3.2): score the share of each API's route groups reached by at least one integration test, with a finding listing the groups no integration test reaches (FastAPI, NestJS, Fastify, Laravel); repos without any API keep the share of real-dependency test files; quality framework rule 3.2 updated
-- [ ] FEAT-056 - Integration tests (3.2): check that the integration tests found are run by a CI job and not silently skipped
+- [x] FEAT-056 - Won't do (2026-12-23). Integration tests (3.2): check that the integration tests found are run by a CI job and not silently skipped. Every portfolio repo already runs them in CI, so the check would change no score, and tests skipped at run time (GeoChallenge-Tracker's sample-GPX `skipif`) cannot be seen without the CI environment or its logs
 - [ ] Detect roadmap <-> code divergence
 - [ ] Track system self-metrics (score stability, false-positive rate, reproducibility)
 
@@ -211,6 +211,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [ ] FEAT-063 - Complexity hotspots (5.1) cross complexity with git churn (functions both complex and often changed), so 5.1 stops counting the same functions as 2.3; quality framework rule 5.1 updated
 - [ ] FEAT-064 - Show scores out of 100 everywhere a person reads them: `89/100` in the public and local badges, `89` in the gauges of the private and public reports (global, categories and criteria, anchors 0/20/.../100), score history on a 0-100 axis. Scores stay stored, served and published on 0 to 10 (no migration, publication contract unchanged, color bands unchanged); conversion at display only, through one shared badge message and one dashboard formatter. A percentage was set aside: it reads as a proportion, like test coverage
 - [x] DOCS-019 - Add FEAT-064 (scores shown out of 100) to the roadmap
+- [x] DOCS-020 - Close FEAT-056 as won't do
 - [ ] CHORE-021 - Spread the 7-day Dependabot cooldown (CHORE-020) to project-templates and the 9 other portfolio repositories, which all carry the `dependabot-missing-cooldown` SAST finding
 - [x] DOCS-018 - Record the 5.1 method review and the Dependabot cooldown rollout as roadmap lines
 - [x] FIX-049 - Reverse proxy parity (7.2) ignored human verdicts: a service routed on one side only and marked false positive (radar-api and its dashboard, local tools by design per ADR 0014) still lowered the score; such services now leave the parity ratio, and N/A when none is left
