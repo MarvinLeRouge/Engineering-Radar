@@ -102,7 +102,7 @@ describe('OnlineReportView', () => {
     expect(online.getPublicReport).toHaveBeenCalledWith('ada', 'summit-stats')
     const title = wrapper.find('h1')
     expect(title.text()).toContain('Summit-Stats')
-    expect(title.find('.score-gauge').text()).toBe('8.1')
+    expect(title.find('.score-gauge').text()).toBe('81')
     const text = wrapper.text()
     expect(text).toContain('Ada')
     expect(text).toContain('bbbbbbb')
@@ -142,13 +142,13 @@ describe('OnlineReportView', () => {
     await wrapper.findComponent({ name: 'ScoreHistoryChart' }).vm.$emit('select-point', 0)
     await flushPromises()
 
-    expect(wrapper.find('h1 .score-gauge').text()).toBe('6.3')
+    expect(wrapper.find('h1 .score-gauge').text()).toBe('63')
     expect(wrapper.text()).toContain('aaaaaaa')
     expect(wrapper.text()).not.toContain('(latest)')
 
     await wrapper.find('[data-testid="show-latest"]').trigger('click')
 
-    expect(wrapper.find('h1 .score-gauge').text()).toBe('8.1')
+    expect(wrapper.find('h1 .score-gauge').text()).toBe('81')
     expect(wrapper.text()).toContain('(latest)')
   })
 

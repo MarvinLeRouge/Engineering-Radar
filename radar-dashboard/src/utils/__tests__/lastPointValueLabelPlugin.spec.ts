@@ -52,7 +52,7 @@ describe('lastPointValueLabelPlugin', () => {
           borderColor: 'hsl(10, 65%, 42%)',
           data: [
             { x: 1, y: 5 },
-            { x: 2, y: 7.3 },
+            { x: 2, y: 72.6 },
           ],
         },
       ],
@@ -68,7 +68,7 @@ describe('lastPointValueLabelPlugin', () => {
 
     draw(chart)
 
-    expect(chart.ctx.fillText).toHaveBeenCalledWith('7.3', 38, 15)
+    expect(chart.ctx.fillText).toHaveBeenCalledWith('73', 38, 15)
     expect(chart.ctx.fillStyle).toBe('hsl(10, 65%, 42%)')
   })
 
@@ -95,7 +95,7 @@ describe('lastPointValueLabelPlugin', () => {
 
     draw(chart)
 
-    expect(chart.ctx.fillText).toHaveBeenCalledWith('5.0', 18, 20)
+    expect(chart.ctx.fillText).toHaveBeenCalledWith('5', 18, 20)
   })
 
   it('skips a dataset with no plotted values at all', () => {
@@ -138,30 +138,30 @@ describe('lastPointValueLabelPlugin', () => {
   it('nudges a label down when two datasets end up at nearly the same height', () => {
     const chart = makeFakeChart(
       [
-        { borderColor: 'red', data: [{ x: 1, y: 7 }] },
-        { borderColor: 'blue', data: [{ x: 1, y: 7.1 }] },
+        { borderColor: 'red', data: [{ x: 1, y: 70 }] },
+        { borderColor: 'blue', data: [{ x: 1, y: 71 }] },
       ],
       [{ data: [{ x: 10, y: 20 }] }, { data: [{ x: 10, y: 21 }] }],
     )
 
     draw(chart)
 
-    expect(chart.ctx.fillText).toHaveBeenNthCalledWith(1, '7.0', 18, 20)
-    expect(chart.ctx.fillText).toHaveBeenNthCalledWith(2, '7.1', 18, 34)
+    expect(chart.ctx.fillText).toHaveBeenNthCalledWith(1, '70', 18, 20)
+    expect(chart.ctx.fillText).toHaveBeenNthCalledWith(2, '71', 18, 34)
   })
 
   it('leaves well-separated labels at their own point height', () => {
     const chart = makeFakeChart(
       [
-        { borderColor: 'red', data: [{ x: 1, y: 2 }] },
-        { borderColor: 'blue', data: [{ x: 1, y: 9 }] },
+        { borderColor: 'red', data: [{ x: 1, y: 20 }] },
+        { borderColor: 'blue', data: [{ x: 1, y: 90 }] },
       ],
       [{ data: [{ x: 10, y: 20 }] }, { data: [{ x: 10, y: 80 }] }],
     )
 
     draw(chart)
 
-    expect(chart.ctx.fillText).toHaveBeenNthCalledWith(1, '2.0', 18, 20)
-    expect(chart.ctx.fillText).toHaveBeenNthCalledWith(2, '9.0', 18, 80)
+    expect(chart.ctx.fillText).toHaveBeenNthCalledWith(1, '20', 18, 20)
+    expect(chart.ctx.fillText).toHaveBeenNthCalledWith(2, '90', 18, 80)
   })
 })

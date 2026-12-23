@@ -401,7 +401,7 @@ def test_badge_color_reflects_global_score(client, db_session):
 
     assert response.status_code == 200
     body = response.json()
-    assert body["message"] == "8.5/10"
+    assert body["message"] == "85/100"
     assert body["color"] == "brightgreen"
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from radar_core.badge import score_out_of_100
 from radar_core.enums import ScoreLevel
 from radar_core.finding_ordering import sort_findings_by_priority
 from radar_core.models.audit import Audit
@@ -113,7 +114,7 @@ def _render_category_header(category: Category, category_score: Score | None) ->
     if category_score is None:
         return f"## {category.order}. {category.name} -- Not yet audited"
     return (
-        f"## {category.order}. {category.name} -- {category_score.value:.1f}/10 "
+        f"## {category.order}. {category.name} -- {score_out_of_100(category_score.value)} "
         f"({category_score.confidence.value} confidence)"
     )
 
@@ -123,7 +124,7 @@ def _render_criterion_status_line(criterion: Criterion, criterion_score: Score |
         return f"- {criterion.name}: not scored this run"
     if criterion_score.na_reason is not None:
         return f"- {criterion.name}: N/A -- {criterion_score.na_reason}"
-    return f"- {criterion.name}: {criterion_score.value:.1f}/10"
+    return f"- {criterion.name}: {score_out_of_100(criterion_score.value)}"
 
 
 def _render_finding_lines(

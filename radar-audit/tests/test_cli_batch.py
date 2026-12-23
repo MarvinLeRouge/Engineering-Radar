@@ -55,7 +55,7 @@ def test_audit_runs_every_repository_then_scores_every_one(batch):
         ("score", "repo-b"),
         ("score", "repo-d"),
     ]
-    assert "repo-b: run ok, score 7.50" in result.stdout
+    assert "repo-b: run ok, score 75/100" in result.stdout
 
 
 def test_run_and_score_take_several_names_in_typed_order(batch):
