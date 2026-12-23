@@ -465,6 +465,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(roadmap)* Plan the rework of the integration tests criterion (DOCS-016)
 - *(roadmap)* Record the work left after the HiveMind coverage pass (DOCS-017)
 - *(roadmap)* Add the 5.1 churn rework and cooldown rollout (DOCS-018)
+- *(roadmap)* Add scores shown out of 100 (DOCS-019)
 
 ### 🎨 Styling
 
