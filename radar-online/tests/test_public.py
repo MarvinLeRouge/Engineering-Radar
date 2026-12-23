@@ -155,6 +155,7 @@ def test_badge_shows_the_latest_score_marked_self_assessed(client, published):
         "label": "quality",
         "message": "81/100 (self-assessed)",
         "color": "brightgreen",
+        "cacheSeconds": 600,
     }
 
 

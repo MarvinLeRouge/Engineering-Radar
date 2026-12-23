@@ -18,6 +18,8 @@ class BadgeResponse(BaseModel):
     label: str
     message: str
     color: str
+    # shields.io caches the rendered badge this long (default 300 s, lower values ignored).
+    cache_seconds: int = Field(default=600, alias="cacheSeconds")
 
 
 def badge_color(score: float) -> str:

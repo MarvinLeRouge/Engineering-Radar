@@ -197,7 +197,8 @@ reports), `DELETE /api/repositories/{slug}/reports/{commit_sha}`,
 
 Public reads send `Cache-Control: public, max-age=300`. The badge reads
 "quality: 74/100 (self-assessed)" (the stored 0 to 10 score shown out of 100), grey "not published"
-when nothing exists.
+when nothing exists. Every badge JSON carries `cacheSeconds: 600`, so shields.io
+caches the rendered badge 10 minutes.
 
 ## 7. Online dashboard
 
