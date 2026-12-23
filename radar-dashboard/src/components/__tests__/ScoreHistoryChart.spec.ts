@@ -60,8 +60,8 @@ describe('ScoreHistoryChart', () => {
     expect(chart.exists()).toBe(true)
     const data = chart.props('data')
     expect(data.datasets[0].data).toEqual([
-      { x: new Date('2026-01-01').getTime(), y: 5 },
-      { x: new Date('2026-02-01').getTime(), y: 7 },
+      { x: new Date('2026-01-01').getTime(), y: 50 },
+      { x: new Date('2026-02-01').getTime(), y: 70 },
     ])
   })
 
@@ -81,13 +81,13 @@ describe('ScoreHistoryChart', () => {
     expect(options.layout.padding.right).toBeGreaterThan(0)
   })
 
-  it('fixes the y-axis to the 0-10 range', () => {
+  it('fixes the y-axis to the 0-100 range', () => {
     const points = [makePoint(1, '2026-01-01', 5), makePoint(2, '2026-02-01', 7)]
     const wrapper = mount(ScoreHistoryChart, { props: { points } })
 
     const options = wrapper.findComponent({ name: 'LineStub' }).props('options')
     expect(options.scales.y.min).toBe(0)
-    expect(options.scales.y.max).toBe(10)
+    expect(options.scales.y.max).toBe(100)
   })
 
   it('emits select-point with the scoring_run_id when a chart point is clicked', () => {
@@ -138,27 +138,27 @@ describe('ScoreHistoryChart', () => {
     expect(wrapper.emitted('select-point')).toEqual([[22]])
   })
 
-  it('defaults to the fixed 0-10 y-axis', () => {
+  it('defaults to the fixed 0-100 y-axis', () => {
     const points = [makePoint(1, '2026-01-01', 6.6), makePoint(2, '2026-02-01', 7.6)]
     const wrapper = mount(ScoreHistoryChart, { props: { points } })
 
     const options = wrapper.findComponent({ name: 'LineStub' }).props('options')
     expect(options.scales.y.min).toBe(0)
-    expect(options.scales.y.max).toBe(10)
+    expect(options.scales.y.max).toBe(100)
   })
 
-  it('zooms the y-axis to floor(min)-ceil(max) when the toggle is clicked', async () => {
+  it('zooms the y-axis to the tens around min and max when the toggle is clicked', async () => {
     const points = [makePoint(1, '2026-01-01', 6.6), makePoint(2, '2026-02-01', 7.6)]
     const wrapper = mount(ScoreHistoryChart, { props: { points } })
 
     await wrapper.find('.score-history-chart__zoom-toggle').trigger('click')
 
     const options = wrapper.findComponent({ name: 'LineStub' }).props('options')
-    expect(options.scales.y.min).toBe(6)
-    expect(options.scales.y.max).toBe(8)
+    expect(options.scales.y.min).toBe(60)
+    expect(options.scales.y.max).toBe(80)
   })
 
-  it('toggles back to the full 0-10 scale on a second click', async () => {
+  it('toggles back to the full 0-100 scale on a second click', async () => {
     const points = [makePoint(1, '2026-01-01', 6.6), makePoint(2, '2026-02-01', 7.6)]
     const wrapper = mount(ScoreHistoryChart, { props: { points } })
     const toggle = wrapper.find('.score-history-chart__zoom-toggle')
@@ -168,10 +168,10 @@ describe('ScoreHistoryChart', () => {
 
     const options = wrapper.findComponent({ name: 'LineStub' }).props('options')
     expect(options.scales.y.min).toBe(0)
-    expect(options.scales.y.max).toBe(10)
+    expect(options.scales.y.max).toBe(100)
   })
 
-  it('falls back to the full scale when zoomed data has less than a 1-point spread', async () => {
+  it('falls back to the full scale when zoomed data has less than a 10-point spread', async () => {
     const points = [makePoint(1, '2026-01-01', 7), makePoint(2, '2026-02-01', 7)]
     const wrapper = mount(ScoreHistoryChart, { props: { points } })
 
@@ -179,7 +179,7 @@ describe('ScoreHistoryChart', () => {
 
     const options = wrapper.findComponent({ name: 'LineStub' }).props('options')
     expect(options.scales.y.min).toBe(0)
-    expect(options.scales.y.max).toBe(10)
+    expect(options.scales.y.max).toBe(100)
   })
 
   it('ignores not-yet-audited (null) points when computing the zoomed range', async () => {
@@ -193,8 +193,8 @@ describe('ScoreHistoryChart', () => {
     await wrapper.find('.score-history-chart__zoom-toggle').trigger('click')
 
     const options = wrapper.findComponent({ name: 'LineStub' }).props('options')
-    expect(options.scales.y.min).toBe(6)
-    expect(options.scales.y.max).toBe(8)
+    expect(options.scales.y.min).toBe(60)
+    expect(options.scales.y.max).toBe(80)
   })
 
   it('reflects the zoom state via aria-pressed', async () => {
@@ -297,8 +297,8 @@ describe('ScoreHistoryChart', () => {
         'Security',
       ])
       expect(data.datasets[1].data).toEqual([
-        { x: new Date('2026-01-01').getTime(), y: 4 },
-        { x: new Date('2026-02-01').getTime(), y: 8 },
+        { x: new Date('2026-01-01').getTime(), y: 40 },
+        { x: new Date('2026-02-01').getTime(), y: 80 },
       ])
     })
 
@@ -350,9 +350,9 @@ describe('ScoreHistoryChart', () => {
       await wrapper.find('.score-history-chart__zoom-toggle').trigger('click')
 
       const options = wrapper.findComponent({ name: 'LineStub' }).props('options')
-      // Security alone ranges 4-8, not Global's 5-7.
-      expect(options.scales.y.min).toBe(4)
-      expect(options.scales.y.max).toBe(8)
+      // Security alone ranges 40-80, not Global's 50-70.
+      expect(options.scales.y.min).toBe(40)
+      expect(options.scales.y.max).toBe(80)
     })
 
     it('marks the metric selector as an accessible toggle-button group', () => {
@@ -391,8 +391,8 @@ describe('ScoreHistoryChart', () => {
       await globalChip!.trigger('click')
 
       const buttons = wrapper.findAll('[data-testid="chart-point-list"] button')
-      expect(buttons[0]!.text()).toContain('Security: 4.0')
-      expect(buttons[0]!.text()).toContain('Architecture: 6.0')
+      expect(buttons[0]!.text()).toContain('Security: 40')
+      expect(buttons[0]!.text()).toContain('Architecture: 60')
       expect(buttons[0]!.text()).not.toContain('Global score')
     })
 
@@ -477,10 +477,10 @@ describe('ScoreHistoryChart', () => {
       await wrapper.findAll('.score-history-chart__metric-toggle')[1]!.trigger('click')
 
       const buttons = wrapper.findAll('[data-testid="chart-point-list"] button')
-      expect(buttons[0]!.text()).toContain('Global score: 5.0')
-      expect(buttons[0]!.text()).toContain('Security: 4.0')
-      expect(buttons[1]!.text()).toContain('Global score: 7.0')
-      expect(buttons[1]!.text()).toContain('Security: 8.0')
+      expect(buttons[0]!.text()).toContain('Global score: 50')
+      expect(buttons[0]!.text()).toContain('Security: 40')
+      expect(buttons[1]!.text()).toContain('Global score: 70')
+      expect(buttons[1]!.text()).toContain('Security: 80')
     })
 
     it('shows only the drilled-down category value in the list, not global', async () => {
@@ -490,7 +490,7 @@ describe('ScoreHistoryChart', () => {
       await globalChip!.trigger('click')
 
       const buttons = wrapper.findAll('[data-testid="chart-point-list"] button')
-      expect(buttons[0]!.text()).toContain('Security: 4.0')
+      expect(buttons[0]!.text()).toContain('Security: 40')
       expect(buttons[0]!.text()).not.toContain('Global score')
     })
 

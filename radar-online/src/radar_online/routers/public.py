@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
-from radar_core.badge import BADGE_LABEL, BadgeResponse, badge_color
+from radar_core.badge import BADGE_LABEL, BadgeResponse, badge_color, score_out_of_100
 from radar_core.db import persisted_id
 from sqlmodel import Session, col, select
 
@@ -172,7 +172,7 @@ def get_badge(
         return BadgeResponse(label=BADGE_LABEL, message="not published", color="lightgrey")
     return BadgeResponse(
         label=BADGE_LABEL,
-        message=f"{report.global_score:.1f}/10 (self-assessed)",
+        message=f"{score_out_of_100(report.global_score)} (self-assessed)",
         color=badge_color(report.global_score),
     )
 

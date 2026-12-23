@@ -196,7 +196,8 @@ reports), `DELETE /api/repositories/{slug}/reports/{commit_sha}`,
 | `GET /api/users/{user}/repositories/{slug}/badge` | public | shields.io endpoint JSON |
 
 Public reads send `Cache-Control: public, max-age=300`. The badge reads
-"quality: 7.4/10 (self-assessed)", grey "not published" when nothing exists.
+"quality: 74/100 (self-assessed)" (the stored 0 to 10 score shown out of 100), grey "not published"
+when nothing exists.
 
 ## 7. Online dashboard
 

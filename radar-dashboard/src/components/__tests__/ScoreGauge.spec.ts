@@ -57,3 +57,21 @@ describe('ScoreGauge', () => {
     expect(wrapper.find('.score-gauge__reason').exists()).toBe(false)
   })
 })
+
+describe('ScoreGauge out of 100', () => {
+  it('shows a scored value out of 100 and names the scale for screen readers', () => {
+    const wrapper = mount(ScoreGauge, { props: { value: 8.9, status: 'scored' } })
+
+    expect(wrapper.find('.score-gauge__value').text()).toBe('89')
+    expect(wrapper.attributes('role')).toBe('img')
+    expect(wrapper.attributes('aria-label')).toBe('89 out of 100')
+    // Color bands stay on the 0-10 score: 8.9 is still the top band.
+    expect(wrapper.classes()).toContain('score-gauge--brightgreen')
+  })
+
+  it('keeps no aria-label on a gauge that is not scored', () => {
+    const wrapper = mount(ScoreGauge, { props: { value: null, status: 'not_yet_audited' } })
+
+    expect(wrapper.attributes('aria-label')).toBeUndefined()
+  })
+})

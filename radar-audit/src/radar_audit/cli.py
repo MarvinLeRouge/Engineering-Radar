@@ -11,6 +11,7 @@ from subprocess import CalledProcessError
 
 import sentry_sdk
 import typer
+from radar_core.badge import score_out_of_100
 from radar_core.db import get_engine, get_session
 from radar_core.observability import configure_logging, init_error_tracking
 from radar_core.publishing import PublishError, publish_scoring_run
@@ -297,7 +298,9 @@ class _RepoOutcome:
         if self.run is not None:
             parts.append(f"run {'ok' if self.run else 'failed'}")
         if self.score is not None:
-            score_text = f"{self.global_score:.2f}" if self.global_score is not None else "ok"
+            score_text = (
+                score_out_of_100(self.global_score) if self.global_score is not None else "ok"
+            )
             parts.append(f"score {score_text if self.score else 'failed'}")
         elif self.run is False and self.score_requested:
             parts.append("not scored")

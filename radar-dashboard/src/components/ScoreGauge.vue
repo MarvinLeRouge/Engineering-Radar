@@ -3,6 +3,8 @@
     class="score-gauge"
     :class="bandClass"
     :title="reasonText ?? undefined"
+    :role="scoreLabel ? 'img' : undefined"
+    :aria-label="scoreLabel"
     tabindex="0"
     @click="toggleReason"
   >
@@ -15,6 +17,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+
+import { formatScore } from '@/utils/score'
 
 const props = defineProps<{
   value: number | null
@@ -44,10 +48,18 @@ const bandClass = computed(() => {
 
 const displayValue = computed(() => {
   if (props.status === 'scored' && props.value !== null) {
-    return props.value.toFixed(1)
+    return formatScore(props.value)
   }
   return props.status === 'not_applicable' ? 'N/A' : '-'
 })
+
+// The gauge shows "89" alone; screen readers get the scale it implies (role img: a
+// generic span cannot carry an accessible name).
+const scoreLabel = computed(() =>
+  props.status === 'scored' && props.value !== null
+    ? `${formatScore(props.value)} out of 100`
+    : undefined,
+)
 
 const reasonText = computed(() => {
   if (props.status === 'not_applicable') return props.naReason ?? 'not applicable'

@@ -56,6 +56,8 @@ All three feed the same weighted-average aggregation (§3). Archetype C's `N/A` 
 
 Finalizes the placeholders left open in `system-design.md`§7.
 
+Every score in this document is on 0 to 10, as computed, stored and published. The dashboard, the public report, the badges, the Markdown report and the CLI show it out of 100, rounded half up (`8.9` reads `89`, the badge `89/100`); the color bands are unchanged.
+
 ### 3.1 Weights
 
 - **Category weights:** deliberately non-uniform, decided 2026-08-26 (not a Phase 3 pilot-derived adjustment, a direct developer priority call, weight is inherently normative, unlike measurement thresholds which need evidence):

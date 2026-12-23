@@ -56,6 +56,8 @@ Les trois alimentent la même agrégation par moyenne pondérée (§3). Le `N/A`
 
 Finalise les points laissés ouverts dans `system-design.md`§7.
 
+Toutes les notes de ce document sont sur 0 à 10, telles que calculées, stockées et publiées. Le dashboard, le rapport public, les badges, le rapport Markdown et la CLI les affichent sur 100, arrondies au plus proche (`8.9` se lit `89`, le badge `89/100`) ; les tranches de couleur ne changent pas.
+
 ### 3.1 Poids
 
 - **Poids des catégories :** délibérément non uniformes, décidés le 2026-08-26 (pas un ajustement dérivé du pilote Phase 3, un choix de priorité direct du développeur, le poids est intrinsèquement normatif, contrairement aux seuils de mesure qui ont besoin de preuves) :

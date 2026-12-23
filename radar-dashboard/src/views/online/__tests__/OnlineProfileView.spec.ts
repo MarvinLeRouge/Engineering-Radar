@@ -57,7 +57,7 @@ describe('OnlineProfileView', () => {
     expect(wrapper.find('h1').text()).toBe('Ada')
     const link = wrapper.find('a[href="/u/ada/summit-stats"]')
     expect(link.text()).toBe('Summit-Stats')
-    expect(wrapper.findAll('.score-gauge').map((gauge) => gauge.text())).toEqual(['8.1', '-'])
+    expect(wrapper.findAll('.score-gauge').map((gauge) => gauge.text())).toEqual(['81', '-'])
   })
 
   it('says when nothing is published yet', async () => {

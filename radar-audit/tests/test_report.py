@@ -97,7 +97,7 @@ def test_render_report_shows_na_reason_for_not_applicable_criterion(db_session):
 
     assert "N/A" in markdown
     assert "No documentation-coverage tool available for JS/TS" in markdown
-    assert "0.0/10" not in markdown
+    assert "0/100" not in markdown
 
 
 def test_render_report_shows_findings_under_their_criterion(db_session):
@@ -133,6 +133,7 @@ def test_render_report_shows_findings_under_their_criterion(db_session):
     assert "no architectural documentation found" in markdown
     assert "LOW" in markdown
     assert "DESIGN.md:12" in markdown
+    assert "- Architectural documentation present: 40/100" in markdown
 
 
 def test_render_report_orders_findings_by_severity_then_magnitude(db_session):

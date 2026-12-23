@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from radar_core.badge import BADGE_LABEL, BadgeResponse, badge_color
+from radar_core.badge import BADGE_LABEL, BadgeResponse, badge_color, score_out_of_100
 from radar_core.enums import HumanVerdict, ScoreLevel
 from radar_core.finding_ordering import PRIORITY_ORDER_BY
 from radar_core.models.audit import Audit
@@ -336,7 +336,7 @@ def get_repository_badge(
 
     return BadgeResponse(
         label=BADGE_LABEL,
-        message=f"{scoring_run.global_score:.1f}/10",
+        message=score_out_of_100(scoring_run.global_score),
         color=badge_color(scoring_run.global_score),
     )
 

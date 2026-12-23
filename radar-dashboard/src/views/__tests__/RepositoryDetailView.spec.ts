@@ -284,7 +284,7 @@ describe('RepositoryDetailView', () => {
 
     const title = wrapper.find('h1')
     expect(title.text()).toContain('repo-a')
-    expect(title.find('.score-gauge').text()).toBe('7.4')
+    expect(title.find('.score-gauge').text()).toBe('74')
   })
 
   it('does not mark the date as latest when viewing a historical scoring run', async () => {

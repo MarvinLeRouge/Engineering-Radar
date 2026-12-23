@@ -27,7 +27,7 @@
         :aria-pressed="zoomed"
         @click="zoomed = !zoomed"
       >
-        {{ zoomed ? 'Full scale (0-10)' : 'Zoom to data range' }}
+        {{ zoomed ? 'Full scale (0-100)' : 'Zoom to data range' }}
       </button>
     </div>
     <div
@@ -98,6 +98,7 @@ import 'chartjs-adapter-date-fns'
 import type { ChartOptions, ChartData, ChartEvent, ActiveElement } from 'chart.js'
 import type { ScoreHistoryPoint } from '@/api/client'
 import { lastPointValueLabelPlugin } from '@/utils/lastPointValueLabelPlugin'
+import { toHundred } from '@/utils/score'
 
 ChartJS.register(LineController, LineElement, PointElement, LinearScale, TimeScale, Tooltip, Legend)
 
@@ -211,13 +212,14 @@ const headerTitle = computed(() => {
 
 const selectedMetrics = computed(() => metrics.value.filter((metric) => isSelected(metric.id)))
 
+// Plotted on the 0-100 display scale: axis, tooltip and list all read the same numbers.
 function valueForMetric(point: ScoreHistoryPoint, id: MetricId): number | null {
-  if (id === 'global') return point.global_score
-  return point.categories.find((category) => category.id === id)?.value ?? null
+  if (id === 'global') return toHundred(point.global_score)
+  return toHundred(point.categories.find((category) => category.id === id)?.value ?? null)
 }
 
 function formatMetricLabel(label: string, value: number | null): string {
-  return value === null ? `${label}: not yet audited` : `${label}: ${value.toFixed(1)}`
+  return value === null ? `${label}: not yet audited` : `${label}: ${Math.round(value)}`
 }
 
 // Mirrors the chart itself (and the tooltip) -- one value per currently
@@ -229,21 +231,23 @@ function listEntryLabel(point: ScoreHistoryPoint): string {
     .join(', ')
 }
 
-// floor(min)/ceil(max) over the currently selected metrics' defined scores,
-// so a tightly-clustered history (e.g. 6.6-7.6) is actually readable
-// instead of squashed into a sliver of the fixed 0-10 range. Falls back to
-// the full range when there isn't at least a 1-point spread to zoom into
-// (e.g. a single real score, or every score identical) -- a degenerate
-// near-zero range would make the chart harder to read, not easier.
+const FULL_SCALE = { min: 0, max: 100 }
+
+// The tens around the currently selected metrics' defined scores, so a
+// tightly-clustered history (e.g. 66-76) is actually readable instead of
+// squashed into a sliver of the fixed 0-100 range. Falls back to the full
+// range when there isn't at least a 10-point spread to zoom into (e.g. a
+// single real score, or every score identical) -- a degenerate near-zero
+// range would make the chart harder to read, not easier.
 const yRange = computed<{ min: number; max: number }>(() => {
-  if (!zoomed.value) return { min: 0, max: 10 }
+  if (!zoomed.value) return FULL_SCALE
   const scores = props.points
     .flatMap((point) => selectedMetrics.value.map((metric) => valueForMetric(point, metric.id)))
     .filter((value): value is number => value !== null)
-  if (scores.length === 0) return { min: 0, max: 10 }
-  const min = Math.floor(Math.min(...scores))
-  const max = Math.ceil(Math.max(...scores))
-  return max - min < 1 ? { min: 0, max: 10 } : { min, max }
+  if (scores.length === 0) return FULL_SCALE
+  const min = Math.floor(Math.min(...scores) / 10) * 10
+  const max = Math.ceil(Math.max(...scores) / 10) * 10
+  return max - min < 10 ? FULL_SCALE : { min, max }
 })
 
 const chartData = computed<ChartData<'line', { x: number; y: number | null }[]>>(() => ({

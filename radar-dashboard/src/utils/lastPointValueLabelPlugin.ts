@@ -58,7 +58,8 @@ export const lastPointValueLabelPlugin: Plugin<'line', LastPointValueLabelOption
       labels.push({
         x: element.x + 8,
         y: element.y,
-        text: value.toFixed(1),
+        // Values arrive on the 0-100 display scale (ScoreHistoryChart).
+        text: String(Math.round(value)),
         color: String(dataset.borderColor ?? ctx.fillStyle),
       })
     })
