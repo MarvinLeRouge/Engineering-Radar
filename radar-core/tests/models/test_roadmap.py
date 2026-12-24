@@ -126,32 +126,34 @@ def test_improvement_task_carries_its_grouping_key(db_session):
     assert task.group_key == "deadbeefcafef00d"
 
 
-def test_improvement_task_group_key_is_unique(db_session):
-    finding = _make_finding(db_session)
-    first = ImprovementTask(
-        title="A",
-        description="A",
-        criterion_id=finding.criterion_id,
-        file="a.py",
-        group_key="samekey",
-    )
-    db_session.add(first)
-    db_session.commit()
-
-    second = ImprovementTask(
-        title="B",
-        description="B",
-        criterion_id=finding.criterion_id,
-        file="b.py",
-        group_key="samekey",
-    )
-    db_session.add(second)
-
+def test_improvement_task_group_key_is_unique_within_a_repository(db_session):
     import pytest
+    from radar_core.models.repository import Repository
     from sqlalchemy.exc import IntegrityError
 
-    with pytest.raises(IntegrityError):
+    finding = _make_finding(db_session)
+    repositories = [Repository(name=n, path=f"/tmp/unique-key-{n}") for n in ("one", "two")]
+    db_session.add_all(repositories)
+    db_session.commit()
+
+    def add_task(repository):
+        db_session.add(
+            ImprovementTask(
+                title="A",
+                description="A",
+                criterion_id=finding.criterion_id,
+                repository_id=repository.id,
+                file="a.py",
+                group_key="samekey",
+            )
+        )
         db_session.commit()
+
+    add_task(repositories[0])
+    add_task(repositories[1])
+
+    with pytest.raises(IntegrityError):
+        add_task(repositories[0])
 
 
 def test_roadmap_item_priority_accepts_a_rounded_float(db_session):

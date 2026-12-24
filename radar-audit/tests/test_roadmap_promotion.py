@@ -272,3 +272,43 @@ def test_a_file_level_task_survives_a_new_methodology_version(db_session, tmp_pa
     task = db_session.exec(select(ImprovementTask)).one()
     assert task.criterion_id == new.id != old.id
     assert db_session.exec(select(RoadmapItem)).one().status == RoadmapStatus.IN_PROGRESS
+
+
+def test_two_repositories_with_the_same_finding_location_keep_their_own_task(db_session):
+    _, _, first_run, mv = _setup(db_session)
+    other_repo = Repository(name="other", path="/tmp/fixture-other")
+    db_session.add(other_repo)
+    db_session.commit()
+    other_audit = Audit(repository_id=other_repo.id, commit_sha="c" * 40, is_dirty=False)
+    db_session.add(other_audit)
+    db_session.commit()
+    other_run = get_or_create_scoring_run(db_session, other_audit, mv)
+    by_file = get_criterion(db_session, mv.id, "Security", "Dockerfile hardening")
+    atomic = get_criterion(db_session, mv.id, "Security", "Dependency vulnerabilities (CVE)")
+
+    _add_finding(db_session, first_run, by_file, "DL3003", "backend/Dockerfile")
+    _add_finding(db_session, first_run, atomic, "123: vulnerable dependency glob", None)
+    promote_improvement_tasks(db_session, first_run)
+    first_ids = {t.id for t in db_session.exec(select(ImprovementTask))}
+    for item in db_session.exec(select(RoadmapItem)):
+        item.status = RoadmapStatus.WONT_FIX
+        db_session.add(item)
+    db_session.commit()
+
+    _add_finding(db_session, other_run, by_file, "DL3003", "backend/Dockerfile")
+    _add_finding(db_session, other_run, atomic, "123: vulnerable dependency glob", None)
+    promote_improvement_tasks(db_session, other_run)
+
+    tasks = db_session.exec(select(ImprovementTask)).all()
+    assert len(tasks) == 4
+    linked = {
+        link.improvement_task_id: db_session.get(Finding, link.finding_id).scoring_run_id
+        for link in db_session.exec(select(FindingImprovementTaskLink))
+    }
+    for task in tasks:
+        mine = task.id in first_ids
+        assert linked[task.id] == (first_run.id if mine else other_run.id)
+        item = db_session.exec(
+            select(RoadmapItem).where(RoadmapItem.improvement_task_id == task.id)
+        ).one()
+        assert item.status == (RoadmapStatus.WONT_FIX if mine else RoadmapStatus.TODO)

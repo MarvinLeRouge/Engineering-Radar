@@ -321,6 +321,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Count only real backend integration tests (FIX-037)
 - *(audit)* Drop vulture findings on framework-used names (FIX-050)
 - *(audit)* Count workspace member usage in dead code (FIX-051)
+- *(radar-audit)* Keep improvement tasks separate per repository
 
 ### 🚜 Refactor
 
