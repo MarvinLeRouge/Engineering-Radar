@@ -138,7 +138,7 @@ categories:
         weight: 25.0
         scoring_model: STATUS_4STATE
       - name: "Container build hardening"
-        description: "Shares evidence with 4.4/4.5, DevOps framing (is the pipeline clean) vs. Security framing (is the image vulnerable)"
+        description: "Refers to 4.5 Dockerfile hardening, which scores the same evidence: shown without weight, score or finding"
         weight: 25.0
         scoring_model: FIXED_SCALE
       - name: "Deployment automation"
@@ -154,7 +154,7 @@ categories:
         weight: 33.33
         scoring_model: FIXED_SCALE
       - name: "Architecture documentation"
-        description: "Shares evidence with 1.2, Documentation framing (present and readable) vs. Architecture framing (reflects real structure)"
+        description: "Refers to 1.2 Architectural documentation present, which scores the same evidence: shown without weight, score or finding"
         weight: 33.33
         scoring_model: FIXED_SCALE
       - name: "API documentation"

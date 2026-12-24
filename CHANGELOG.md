@@ -188,6 +188,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(badge)* Ask shields.io to cache the badge 10 minutes (FEAT-065)
 - *(radar-core)* Keep human verdicts across methodology versions
 - *(radar-audit)* Grade severity scores by number of findings
+- *(radar-audit)* Score shared evidence under one criterion only
 
 ### 🐛 Bug Fixes
 
@@ -491,6 +492,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(radar-audit)* Cover PestRunner fallback when tests directory missing
 - *(radar-audit)* Cover phpdoc-checker fallback payload and align spec with real knip shape
 - Close per-file coverage gaps below 80% (TEST-001)
+- *(radar-audit)* Give each Docker image test its own image name
 
 ### ⚙️ Miscellaneous Tasks
 
