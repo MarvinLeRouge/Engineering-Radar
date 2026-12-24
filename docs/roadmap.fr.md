@@ -74,7 +74,7 @@ chaque tâche se termine (cochée quand sa PR est mergée sur `main`).
     - [x] FEAT-013 - Catégorie 7 - DevOps/CI-CD : présence et santé de la CI (actionlint), parité d'environnement local/prod Traefik, durcissement de la construction des conteneurs (réutilise les preuves Hadolint), automatisation du déploiement
     - [x] FEAT-014 - Catégorie 8 - Documentation : complétude du README (correspondance heuristique d'en-têtes de section), documentation d'architecture (partage les preuves avec 1.2), documentation API (présence FastAPI/Laravel L5-Swagger, N/A sinon)
     - [x] FEAT-015 - Catégorie 9 - Observabilité / opérations : logging structuré (présence d'une lib de logging structuré), intégration de suivi d'erreurs (présence Sentry + vérification du DSN via variable d'environnement), endpoint de health-check (partage la logique N/A "service long-lived" avec 7.2/D11)
-    - [ ] Catégories 10 à 15 (API/UX/qualité produit, Gestion des dépendances, Gestion de la configuration, Qualité des données, Expérience développeur, Dette technique) - ID de tâche attribué au démarrage de chacune
+    - [ ] Catégories 10 à 15 (API/UX/qualité produit, Gestion des dépendances, Gestion de la configuration, Qualité des données, Expérience développeur, Dette technique) - planifiées en Section 11
 - [x] Pipeline de reporting et de publication (voir `docs/work-in-progress/reporting-pipeline-notes.md` pour le détail, les dépendances et l'outillage)
   - [x] FEAT-008 - A. Étendre le contrat de rapport pour rendre les Findings et un modèle explicite à trois états par critère (noté / non applicable avec motif / pas encore audité), en réutilisant le champ `Score.na_reason` existant et le vocabulaire `FindingSeverity` plutôt que d'inventer de nouveaux statuts. Rendu des Evidence/Recommendations différé jusqu'à ce que ces tables aient un producteur (voir B)
   - [x] FEAT-009 - B. Alimenter les enregistrements `Recommendation` à partir des findings, pour que les axes d'amélioration soient des données stockées alimentant le rapport, et non seulement du texte de rapport
@@ -230,3 +230,47 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] CI-007 - Jobs de CI filtrés par chemin : sur une pull request, chaque job ne tourne que si sa partie a changé (radar-core, le lockfile et le workflow relancent toutes les parties Python), donc un changement dans radar-api ou le dashboard n'attend plus la suite radar-audit ; un push sur main lance toujours tout
 - [x] DOCS-015 - Rafraîchir la doc périmée : Node 26 dans le CONTRIBUTING, note sur l'inventaire Python dans le system design
 - [x] CHORE-017 - Modèle de pull request standard et règle de titre de PR dans CONTRIBUTING
+
+## Section 11 - Règles de notation v1.1 et nouveaux critères
+
+Corriger d'abord les notes existantes, puis ajouter les critères manquants. Raisons et règles dans l'[ADR 0015](adr/0015-scoring-rules-v1-1.md). Les tâches sont listées dans l'ordre prévu ; le contenu de chaque nouvelle catégorie est arrêté au démarrage de sa tâche.
+
+- [x] DOCS-021 - Consigner les règles de notation v1.1 (ADR 0015) et planifier cette section
+
+**1. Corriger les notes existantes**
+
+- [ ] FEAT-066 - Conserver les verdicts humains d'une version de méthodologie à l'autre, puis créer le Quality Framework v1.1 (sans cela, une nouvelle version perd tous les verdicts)
+- [ ] FEAT-067 - Note graduée par sévérité sur 4.1, 4.3, 4.4 et 4.5 : la pire sévérité fixe la fourchette, le nombre d'éléments à corriger y place la note
+- [ ] FEAT-068 - 7.3 renvoie à 4.5 et 8.2 renvoie à 1.2 : affichés dans le rapport, sans poids ni findings
+- FEAT-063 (Section 10) - 5.1 croise la complexité avec le churn git
+- [ ] CHORE-024 - Renoter le portfolio en v1.1 une fois les règles ci-dessus mergées, et consigner les notes avant/après
+
+**2. Compléter la sécurité**
+
+- [ ] FEAT-069 - Hygiène authN/authZ (4.6a) : vérifier d'abord ce que 4.3 couvre déjà avec Semgrep, pour éviter un nouveau double comptage
+- [ ] DOCS-022 - Concevoir les vérifications qui demandent une application lancée, en commençant par une application que l'utilisateur a déjà démarrée en local
+- [ ] FEAT-070 - En-têtes de sécurité HTTP (4.6b), premier critère utilisant une application lancée
+
+**3. Gains rapides**
+
+- [ ] DOCS-023 - Revoir les poids des catégories avant que les nouvelles ne diluent les autres (pour un dépôt noté partout, la sécurité passerait d'environ 18 % à 12 % de la note globale avec les catégories 11, 12, 13 et 15)
+- [ ] FEAT-071 - Catégorie 12 - Gestion de la configuration (12.1 renvoie à 4.2)
+- [ ] FEAT-072 - Catégorie 15 - Dette technique (15.2 renvoie à 5.2)
+
+**4. Données et dépendances**
+
+- [ ] FEAT-073 - Catégorie 13 - Qualité des données
+- [ ] FEAT-074 - Catégorie 11 - Gestion des dépendances (la fraîcheur demande l'accès aux registres, sur activation, de l'ADR 0012)
+
+**5. Réutiliser l'application lancée**
+
+- [ ] FEAT-075 - Catégorie 6 - Performance : performance frontend avec Lighthouse (lève le report de DOCS-005)
+- [ ] FEAT-076 - Catégorie 10 - API / UX / qualité produit
+
+**6. Critères restants**
+
+- FEAT-062 (Section 10) - Couverture JSDoc/TSDoc (5.3)
+- FEAT-061 (Section 10) - Documentation d'API avec Fastify (8.3)
+- [ ] FEAT-077 - Qualité et pertinence des tests (3.5), fondée sur un jugement par LLM
+- [ ] FEAT-078 - Catégorie 14 - Expérience développeur (14.2 renvoie à 7.2 pour la partie commune)
+- [ ] FEAT-079 - Cohérence du style d'architecture (1.4), fondée sur un jugement par LLM

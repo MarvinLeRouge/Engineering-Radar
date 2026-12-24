@@ -73,7 +73,7 @@ completes (ticked when its PR merges to `main`).
     - [x] FEAT-013 - Category 7 - DevOps/CI-CD: CI presence & health (actionlint), Traefik local/prod environment parity, container build hardening (reuses Hadolint evidence), deployment automation
     - [x] FEAT-014 - Category 8 - Documentation: README completeness (heuristic section-header match), Architecture documentation (shares evidence with 1.2), API documentation (FastAPI/Laravel L5-Swagger presence, N/A otherwise)
     - [x] FEAT-015 - Category 9 - Observability / operations: Structured logging (structured-logging library presence), Error tracking integration (Sentry presence + env-sourced DSN check), Health-check endpoint (shares the long-lived-service N/A logic with 7.2/D11)
-    - [ ] Categories 10-15 (API/UX/product quality, Dependency management, Configuration management, Data quality, Developer experience, Technical debt) - task IDs assigned when each is started
+    - [ ] Categories 10-15 (API/UX/product quality, Dependency management, Configuration management, Data quality, Developer experience, Technical debt) - planned in Section 11
 - [x] Reporting and publication pipeline (see `docs/work-in-progress/reporting-pipeline-notes.md` for the detailed breakdown, dependencies, and tooling)
   - [x] FEAT-008 - A. Extend the report contract to render Findings and an explicit three-state model per criterion (scored / not applicable with reason / not yet audited), reusing the existing `Score.na_reason` field and `FindingSeverity` vocabulary rather than inventing new statuses. Evidence/Recommendation rendering deferred until those tables have a producer (see B)
   - [x] FEAT-009 - B. Populate `Recommendation` records from findings, so improvement axes are stored data feeding the report, not just report prose
@@ -229,3 +229,47 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] CI-007 - Path-filtered CI jobs: on a pull request each job runs only when its part changed (radar-core, the lockfile and the workflow rerun every Python part), so a radar-api or dashboard change no longer waits for the radar-audit suite; pushes to main still run everything
 - [x] DOCS-015 - Refresh stale docs: Node 26 in CONTRIBUTING, Python inventory note in the system design
 - [x] CHORE-017 - Standard pull request template and PR title rule in CONTRIBUTING
+
+## Section 11 - Scoring rules v1.1 and new criteria
+
+Fix the existing scores first, then add the missing criteria. Reasons and rules in [ADR 0015](adr/0015-scoring-rules-v1-1.md). Tasks are listed in the planned order; the content of each new category is settled when its task starts.
+
+- [x] DOCS-021 - Record the v1.1 scoring rules (ADR 0015) and plan this section
+
+**1. Fix the existing scores**
+
+- [ ] FEAT-066 - Carry human verdicts across methodology versions, then create Quality Framework v1.1 (without this, a new version loses every verdict)
+- [ ] FEAT-067 - Graduated severity score on 4.1, 4.3, 4.4 and 4.5: the worst severity sets the range, the number of items to fix places the score in it
+- [ ] FEAT-068 - 7.3 refers to 4.5 and 8.2 refers to 1.2: shown in the report, without weight or findings
+- FEAT-063 (Section 10) - 5.1 crosses complexity with git churn
+- [ ] CHORE-024 - Re-score the portfolio under v1.1 once the rules above are merged, and record the before/after scores
+
+**2. Complete Security**
+
+- [ ] FEAT-069 - AuthN/authZ hygiene (4.6a): check first what 4.3 already covers with Semgrep, to avoid a new double count
+- [ ] DOCS-022 - Design the checks that need a running application, starting with one the user has already started locally
+- [ ] FEAT-070 - HTTP security headers (4.6b), first criterion using a running application
+
+**3. Quick wins**
+
+- [ ] DOCS-023 - Review category weights before new categories dilute the others (for a repository scored everywhere, Security would drop from about 18% to 12% of the global score with categories 11, 12, 13 and 15)
+- [ ] FEAT-071 - Category 12 - Configuration management (12.1 refers to 4.2)
+- [ ] FEAT-072 - Category 15 - Technical debt (15.2 refers to 5.2)
+
+**4. Data and dependencies**
+
+- [ ] FEAT-073 - Category 13 - Data quality
+- [ ] FEAT-074 - Category 11 - Dependency management (freshness needs the opt-in registry access of ADR 0012)
+
+**5. Reuse the running application**
+
+- [ ] FEAT-075 - Category 6 - Performance: frontend performance with Lighthouse (lifts the DOCS-005 deferral)
+- [ ] FEAT-076 - Category 10 - API / UX / product quality
+
+**6. Remaining criteria**
+
+- FEAT-062 (Section 10) - JSDoc/TSDoc coverage (5.3)
+- FEAT-061 (Section 10) - Fastify API documentation (8.3)
+- [ ] FEAT-077 - Test quality / relevance (3.5), based on an LLM judgment
+- [ ] FEAT-078 - Category 14 - Developer experience (14.2 refers to 7.2 for the shared part)
+- [ ] FEAT-079 - Consistency of architectural style (1.4), based on an LLM judgment
