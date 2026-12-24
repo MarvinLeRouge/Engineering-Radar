@@ -11,13 +11,13 @@ ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 ALEMBIC_SCRIPT_LOCATION = ALEMBIC_INI.parent / "alembic"
 
 
-def _run_migrations(database_url: str) -> None:
+def _run_migrations(database_url: str, revision: str = "head") -> None:
     config = Config(str(ALEMBIC_INI))
     config.set_main_option("script_location", str(ALEMBIC_SCRIPT_LOCATION))
     previous_url = os.environ.get("RADAR_DATABASE_URL")
     os.environ["RADAR_DATABASE_URL"] = database_url
     try:
-        command.upgrade(config, "head")
+        command.upgrade(config, revision)
     finally:
         if previous_url is None:
             del os.environ["RADAR_DATABASE_URL"]

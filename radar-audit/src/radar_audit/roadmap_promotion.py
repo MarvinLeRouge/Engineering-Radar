@@ -7,6 +7,7 @@ import re
 from radar_core.db import persisted_id
 from radar_core.enums import FindingSeverity, RoadmapStatus
 from radar_core.improvement_task_grouping import compute_task_group_key
+from radar_core.models.audit import Audit
 from radar_core.models.finding import Finding, Recommendation
 from radar_core.models.links import FindingImprovementTaskLink
 from radar_core.models.methodology import Criterion
@@ -39,7 +40,7 @@ _DUPLICATION_FILES_PATTERN = re.compile(r"Duplicated block between (\S+):\d+-\d+
 def promote_improvement_tasks(session: Session, scoring_run: ScoringRun) -> None:
     """Group this scoring run's Findings into ImprovementTask/RoadmapItem rows.
 
-    Upserts by a stable group key (radar_core.improvement_task_grouping) so a
+    Upserts by repository and stable group key (radar_core.improvement_task_grouping) so a
     human-set RoadmapItem.status/estimated_effort/estimated_impact/done_at
     survives a re-audit, the same way Finding.fingerprint already does since
     FEAT-022 -- only membership (which findings are linked) and the derived
@@ -56,11 +57,21 @@ def promote_improvement_tasks(session: Session, scoring_run: ScoringRun) -> None
     recommendation_by_finding = _build_recommendation_lookup(session, findings)
     groups, group_criterion_and_file = _group_findings_by_task(session, findings)
 
+    audit = session.get(Audit, scoring_run.audit_id)
+    assert audit is not None
     for group_key, group_findings in groups.items():
         criterion_id, file = group_criterion_and_file[group_key]
         criterion = session.get(Criterion, criterion_id)
         assert criterion is not None
-        _upsert_task(session, group_key, criterion, file, group_findings, recommendation_by_finding)
+        _upsert_task(
+            session,
+            audit.repository_id,
+            group_key,
+            criterion,
+            file,
+            group_findings,
+            recommendation_by_finding,
+        )
 
 
 def _build_recommendation_lookup(session: Session, findings: list[Finding]) -> dict[int, str]:
@@ -109,6 +120,7 @@ def _compute_group_key(finding: Finding, criterion: Criterion) -> str:
 
 def _upsert_task(
     session: Session,
+    repository_id: int,
     group_key: str,
     criterion: Criterion,
     file: str | None,
@@ -116,7 +128,10 @@ def _upsert_task(
     recommendation_by_finding: dict[int, str],
 ) -> None:
     task = session.exec(
-        select(ImprovementTask).where(ImprovementTask.group_key == group_key)
+        select(ImprovementTask).where(
+            ImprovementTask.repository_id == repository_id,
+            ImprovementTask.group_key == group_key,
+        )
     ).first()
     title = f"{criterion.name}: {file}" if file else criterion.name
     description = _build_description(findings, recommendation_by_finding)
@@ -126,6 +141,7 @@ def _upsert_task(
             title=title,
             description=description,
             criterion_id=persisted_id(criterion),
+            repository_id=repository_id,
             file=file,
             group_key=group_key,
         )

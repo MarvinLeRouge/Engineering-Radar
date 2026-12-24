@@ -11,7 +11,8 @@ def compute_task_group_key(
     criterion_id: int, file: str | None, atomic_finding_fingerprint: str | None = None
 ) -> str:
     """Compute a stable identifier for an `ImprovementTask`'s grouping, so it
-    can be upserted instead of deleted and recreated on every re-score.
+    can be upserted instead of deleted and recreated on every re-score. Only
+    unique within a repository: two repositories can hold the same key.
 
     For an atomic task (one criterion/file whose findings bypass grouping
     entirely, e.g. dependency circularity or code duplication), the caller
