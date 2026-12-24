@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 from radar_core.db import persisted_id
-from radar_core.enums import Confidence, FindingSeverity, FindingStatus, HumanVerdict, ScoreLevel
+from radar_core.enums import Confidence, FindingSeverity, FindingStatus, HumanVerdict
 from radar_core.finding_fingerprint import compute_fingerprint
 from radar_core.models.audit import ToolResult
 from radar_core.models.finding import Finding
@@ -22,6 +22,7 @@ from radar_audit.normalizers.shared import (
     get_repository_path,
     is_dismissed,
     save_criterion_score,
+    save_na_score,
 )
 
 _LOCAL_COMPOSE_FILENAME = "docker-compose.yml"
@@ -47,22 +48,22 @@ def normalize_traefik_parity(
 
     prod_path = find_prod_compose(target_path)
     if prod_path is None:
-        return _na_score(session, scoring_run, criterion, _NO_PROD_FILE_NA_REASON)
+        return save_na_score(session, scoring_run, criterion, _NO_PROD_FILE_NA_REASON)
 
     prod_services = _traefik_services(prod_path)
     if prod_services is None:
-        return _na_score(session, scoring_run, criterion, _NO_PROD_FILE_NA_REASON)
+        return save_na_score(session, scoring_run, criterion, _NO_PROD_FILE_NA_REASON)
 
     both = local_services & prod_services
     union = local_services | prod_services
     if not union:
-        return _na_score(session, scoring_run, criterion, _NO_TRAEFIK_NA_REASON)
+        return save_na_score(session, scoring_run, criterion, _NO_TRAEFIK_NA_REASON)
 
     counted = union - _dismissed_services(
         session, scoring_run, criterion, union - both, local_services
     )
     if not counted:
-        return _na_score(session, scoring_run, criterion, _ALL_DISMISSED_NA_REASON)
+        return save_na_score(session, scoring_run, criterion, _ALL_DISMISSED_NA_REASON)
     return save_criterion_score(
         session, scoring_run, criterion, (len(both) / len(counted)) * 10, Confidence.HIGH
     )
@@ -100,23 +101,6 @@ def _dismissed_services(
         if is_dismissed(session, finding):
             dismissed.add(service)
     return dismissed
-
-
-def _na_score(
-    session: Session, scoring_run: ScoringRun, criterion: Criterion, reason: str
-) -> Score:
-    score = Score(
-        scoring_run_id=persisted_id(scoring_run),
-        criterion_id=criterion.id,
-        level=ScoreLevel.CRITERION,
-        value=0.0,
-        confidence=Confidence.HIGH,
-        na_reason=reason,
-    )
-    session.add(score)
-    session.commit()
-    session.refresh(score)
-    return score
 
 
 def _traefik_services(compose_path: Path) -> set[str] | None:

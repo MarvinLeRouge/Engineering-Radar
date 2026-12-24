@@ -80,8 +80,7 @@ def get_criterion(
 # orchestrator._run_tool_safely).
 CRASHED_EXIT_CODE = -1
 
-# Shared between criteria 1.2 and 8.2, which both read the same design-doc-presence
-# evidence. Provisional threshold, not yet calibrated against the real portfolio.
+# Criterion 1.2. Provisional threshold, not yet calibrated against the real portfolio.
 DESIGN_DOC_NON_TRIVIAL_LINE_THRESHOLD = 30
 
 
@@ -197,6 +196,24 @@ def save_criterion_score(
         level=ScoreLevel.CRITERION,
         value=value,
         confidence=confidence,
+    )
+    session.add(score)
+    session.commit()
+    session.refresh(score)
+    return score
+
+
+def save_na_score(
+    session: Session, scoring_run: ScoringRun, criterion: Criterion, reason: str
+) -> Score:
+    """Persist a criterion as not applicable, with the reason shown in the report."""
+    score = Score(
+        scoring_run_id=persisted_id(scoring_run),
+        criterion_id=criterion.id,
+        level=ScoreLevel.CRITERION,
+        value=0.0,
+        confidence=Confidence.HIGH,
+        na_reason=reason,
     )
     session.add(score)
     session.commit()
@@ -331,10 +348,7 @@ def score_design_doc_evidence(
 ) -> Score | None:
     """Score a criterion from the design-doc-presence evidence (DESIGN.md/ARCHITECTURE.md/ADR).
 
-    Shared by criteria 1.2 and 8.2, which read the same evidence under two different
-    framings (architecture fidelity vs. documentation completeness) -- cross-referenced
-    per the Quality Framework, not double-weighted. Callers supply their own Finding/
-    Recommendation text; the evidence filter and the 0/6/10 banding are identical.
+    Used by criterion 1.2; 8.2 refers to it (ADR 0015).
     """
     relevant = [
         r for r in tool_results if r.tool_name == "design-doc-presence" and r.exit_code == 0

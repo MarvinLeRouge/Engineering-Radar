@@ -93,3 +93,11 @@ def test_returns_none_when_no_relevant_tool_results(db_session):
     score = normalize_design_doc(db_session, scoring_run, criterion, [])
 
     assert score is None
+
+
+def test_crashed_tool_result_returns_none(db_session):
+    audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session)
+    tool_result = _make_tool_result(db_session, audit, {"error": "boom"})
+    tool_result.exit_code = -1
+
+    assert normalize_design_doc(db_session, scoring_run, criterion, [tool_result]) is None

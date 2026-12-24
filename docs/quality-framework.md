@@ -210,7 +210,7 @@ Given these three structural limitations, backend/DB performance is **excluded f
 |---|---|---|---|---|---|
 | 7.1 | CI presence & health | A | GH Actions workflow present + actionlint clean | HIGH | |
 | 7.2 | Reverse proxy / local-prod parity | C | See D11, cross-referenced, not redefined | - | |
-| 7.3 | Container build hardening | A | Shares evidence with 4.4/4.5, DevOps framing ("is the pipeline clean") vs. Security framing ("is the image vulnerable") | HIGH | Cross-ref, not double-weighted |
+| 7.3 | Container build hardening | - | Refers to 4.5, which scores the same Hadolint findings | - | Shown as `N/A` with the reason: no weight, score or finding of its own |
 | 7.4 | Deployment automation | C | A GitHub Actions workflow, whatever its name, with a registry push step (`docker/build-push-action` with `push` enabled, or `docker push`); 5 when a workflow builds an image or is named for deploy, release or push without pushing; `N/A` for repos with no long-lived service (same N/A logic as D11) | MEDIUM | Presence only, no runtime verification of actual deploys (D6 GitHub API access could later verify run history) |
 
 ### 4.8 Documentation
@@ -218,7 +218,7 @@ Given these three structural limitations, backend/DB performance is **excluded f
 | # | Criterion | Archetype | Evidence / tool | Confidence | Notes |
 |---|---|---|---|---|---|
 | 8.1 | README completeness | A | Heuristic: three standard sections present (setup, usage, architecture overview), each named by a header with a common synonym ("Installation", "Quick start" for both setup and usage, "How it works"...) or by a line linking to an existing local `.md` doc that names it (a README pointing to its own guides); headers inside code blocks are ignored. 10 for all three, 7 for some, 4 for none, 0 without a README | MEDIUM | |
-| 8.2 | Architecture documentation | A | Shares evidence with 1.2, Documentation framing ("present and readable") vs. Architecture framing ("reflects real structure") | MEDIUM | Cross-ref, not double-weighted |
+| 8.2 | Architecture documentation | - | Refers to 1.2, which scores the same document | - | Shown as `N/A` with the reason: no weight, score or finding of its own |
 | 8.3 | API documentation | C | OpenAPI/Swagger schema present & served (FastAPI auto-docs, Laravel L5-Swagger); `N/A` for repos with no API | MEDIUM | |
 
 ### 4.9 Observability / operations: narrowed scope (per D8/§1 flag)
@@ -315,4 +315,4 @@ Identifier: **Quality Framework v1.0**, frozen 2026-08-26, per the format and bu
 
 **Amendment 2026-11-05 (FEAT-034)**: a criterion with no normalizer in radar-audit is flagged `implemented = false` on each scoring run and reported as "not implemented yet" instead of a score. It enters no category or global average (weights are redistributed among scored criteria, as in §3.3), and it is not treated as missing data (§3.4). A category is implemented when at least one of its criteria is.
 
-**Version 1.1, 2026-12-24**: the scoring rules of 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 7.3 and 8.2 change, for two reasons: some evidence was counted twice, and the number of findings had no effect on severity-based scores. The reasons, the formula and the expected effects are in [ADR 0015](adr/0015-scoring-rules-v1-1.md). In force since FEAT-067: the graduated severity score on 2.3 and 4.1 to 4.5. Still to come under the same version: 7.3 and 8.2 (FEAT-068), then 5.1 (FEAT-063); their §4 rows describe v1.0 until then, and the portfolio is only re-scored once all three are merged (CHORE-024). Unlike the amendments above, this change bumps the `MethodologyVersion` record; human verdicts carry over between versions since FEAT-066.
+**Version 1.1, 2026-12-24**: the scoring rules of 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 7.3 and 8.2 change, for two reasons: some evidence was counted twice, and the number of findings had no effect on severity-based scores. The reasons, the formula and the expected effects are in [ADR 0015](adr/0015-scoring-rules-v1-1.md). In force since FEAT-067: the graduated severity score on 2.3 and 4.1 to 4.5; since FEAT-068: 7.3 refers to 4.5 and 8.2 to 1.2. Still to come under the same version: 5.1 (FEAT-063); its §4 row describes v1.0 until then, and the portfolio is only re-scored once it is merged (CHORE-024). Unlike the amendments above, this change bumps the `MethodologyVersion` record; human verdicts carry over between versions since FEAT-066.

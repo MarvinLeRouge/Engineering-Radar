@@ -241,7 +241,7 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 - [x] FEAT-066 - Carry human verdicts and roadmap statuses across methodology versions (each criterion keeps a stable identity; dashboard trends follow categories by name)
 - [x] FIX-052 - Improvement tasks are keyed by criterion and file without the repository, so two repositories with the same finding location share one task and its roadmap status; to fix before CHORE-024 re-scores the whole portfolio
 - [x] FEAT-067 - Create Quality Framework v1.1 with its first rule: graduated severity score on 2.3, 4.1, 4.2, 4.3, 4.4 and 4.5: the worst item sets the range, the number of items to fix places the score in it
-- [ ] FEAT-068 - 7.3 refers to 4.5 and 8.2 refers to 1.2: shown in the report, without weight or findings
+- [x] FEAT-068 - 7.3 refers to 4.5 and 8.2 refers to 1.2: shown in the report, without weight or findings
 - FEAT-063 (Section 10) - 5.1 crosses complexity with git churn
 - [ ] CHORE-024 - Re-score the portfolio under v1.1 once the rules above are merged, and record the before/after scores
 
