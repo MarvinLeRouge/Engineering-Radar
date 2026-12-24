@@ -53,7 +53,7 @@ render_report (report.py) → Markdown file             ← `radar-audit report`
 - **`scoring.py`**: `score_repository` scores the latest audit of a repository: seeds the taxonomy, syncs `Criterion.implemented` from the registry, runs every normalizer, carries human verdicts forward by fingerprint, promotes findings to the roadmap, then writes category and global scores.
 - **`roadmap_promotion.py`**: groups findings into `ImprovementTask`/`RoadmapItem` rows by criterion and file; dependency circularity and code duplication get one task per finding.
 - **`report.py`**: renders the latest scoring run of a repository as Markdown and writes it to disk.
-- **`taxonomy/seed.py`**: idempotently seeds the Quality Framework v1.0 taxonomy (`MethodologyVersion`/`Category`/`Criterion` rows) from a YAML source of truth, so the taxonomy in the database always matches the frozen methodology document.
+- **`taxonomy/seed.py`**: idempotently seeds the Quality Framework v1.1 taxonomy (`MethodologyVersion`/`Category`/`Criterion` rows) from a YAML source of truth, so the taxonomy in the database always matches the frozen methodology document.
 - **`cli.py`**: the Typer entrypoint, registering `DEFAULT_RUNNERS` and wiring the pipeline above to a `radar-core` session: `run <repo>|--all [--dry-run] [--config path]` stores tool results, `score <repo>` scores them, `report <repo> [--output-dir]` writes the Markdown report (default `radar-audit/reports/<repo>/latest.md`). The entry point configures logging and Sentry; expected errors print a message and exit 1, only unexpected crashes reach Sentry.
 
 ## Key design decisions

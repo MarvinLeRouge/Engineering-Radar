@@ -21,6 +21,7 @@ from radar_audit.normalizers.shared import (
     is_dismissed,
     read_source_line,
     save_criterion_score,
+    severity_score,
 )
 
 _RECOMMENDATION_TEXT = (
@@ -32,12 +33,6 @@ _SEVERITY_ENUM = {
     "MEDIUM": FindingSeverity.MEDIUM,
     "LOW": FindingSeverity.LOW,
 }
-# Worst-severity-present bands, same scale as sast_findings.py's (4.3) for
-# cross-criterion consistency -- resolved but provisional, pending Phase 5
-# portfolio-wide calibration. Hadolint has no CRITICAL-equivalent level, so
-# that row is never actually reached here.
-_BAND_VALUE = {"NONE": 10.0, "LOW": 6.0, "MEDIUM": 6.0, "HIGH": 4.0, "CRITICAL": 2.0}
-_SEVERITY_RANK = {"NONE": 0, "LOW": 1, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
 
 
 def _process_dockerfiles(
@@ -46,9 +41,10 @@ def _process_dockerfiles(
     criterion: Criterion,
     tool_result: ToolResult,
     repo_path: Path,
-) -> tuple[int, str]:
+) -> tuple[int, list[FindingSeverity]]:
+    """(linted Dockerfiles, severities of the findings that count)."""
     total = 0
-    worst = "NONE"
+    severities: list[FindingSeverity] = []
     for entry in tool_result.raw_output["dockerfiles"]:
         findings = entry.get("findings")
         # A Dockerfile hadolint failed to lint carries an "error" key instead of a
@@ -56,12 +52,10 @@ def _process_dockerfiles(
         if not isinstance(findings, list) or "error" in entry:
             continue
         total += 1
-        entry_worst = _process_dockerfile_findings(
+        severities += _process_dockerfile_findings(
             session, scoring_run, criterion, tool_result, repo_path, entry, findings
         )
-        if _SEVERITY_RANK.get(entry_worst, 1) > _SEVERITY_RANK[worst]:
-            worst = entry_worst
-    return total, worst
+    return total, severities
 
 
 def _process_dockerfile_findings(
@@ -72,19 +66,17 @@ def _process_dockerfile_findings(
     repo_path: Path,
     entry: dict[str, Any],
     findings: list[dict[str, Any]],
-) -> str:
-    worst = "NONE"
+) -> list[FindingSeverity]:
+    severities: list[FindingSeverity] = []
     for finding in findings:
         raw_severity = finding.get("level", "")
         severity = _RAW_SEVERITY_MAP.get(raw_severity, "MEDIUM")
         added = _add_dockerfile_finding(
             session, scoring_run, criterion, tool_result, repo_path, entry, finding, severity
         )
-        if is_dismissed(session, added):
-            continue
-        if _SEVERITY_RANK.get(severity, 1) > _SEVERITY_RANK[worst]:
-            worst = severity
-    return worst
+        if not is_dismissed(session, added):
+            severities.append(FindingSeverity(added.severity))
+    return severities
 
 
 def _add_dockerfile_finding(
@@ -130,7 +122,7 @@ def normalize_dockerfile_hardening(
     criterion: Criterion,
     tool_results: list[ToolResult],
 ) -> Score | None:
-    """Score Dockerfile hardening from hadolint findings, banded by worst severity present."""
+    """Score Dockerfile hardening from hadolint findings, by worst severity and count."""
     # A crashed hadolint run carries no "dockerfiles" list and is missing data.
     relevant = [
         r
@@ -142,18 +134,21 @@ def normalize_dockerfile_hardening(
 
     repo_path = get_repository_path(session, scoring_run)
     total = 0
-    worst = "NONE"
+    severities: list[FindingSeverity] = []
     for tool_result in relevant:
-        entries_total, entries_worst = _process_dockerfiles(
+        entries_total, entries_severities = _process_dockerfiles(
             session, scoring_run, criterion, tool_result, repo_path
         )
         total += entries_total
-        if _SEVERITY_RANK.get(entries_worst, 1) > _SEVERITY_RANK[worst]:
-            worst = entries_worst
+        severities += entries_severities
 
     if total == 0:
         return None
 
     return save_criterion_score(
-        session, scoring_run, criterion, _BAND_VALUE[worst], Confidence.HIGH
+        session,
+        scoring_run,
+        criterion,
+        severity_score(severities, len(severities)),
+        Confidence.HIGH,
     )

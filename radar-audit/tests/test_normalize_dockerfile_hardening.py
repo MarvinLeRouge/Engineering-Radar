@@ -1,3 +1,4 @@
+import pytest
 from radar_audit.normalizers.dockerfile_hardening import normalize_dockerfile_hardening
 from radar_audit.normalizers.shared import get_criterion, get_or_create_scoring_run
 from radar_audit.taxonomy.seed import seed_taxonomy
@@ -65,7 +66,7 @@ def test_one_clean_dockerfile_scores_ten(db_session):
     assert score.value == 10.0
 
 
-def test_a_single_info_finding_scores_six_not_zero(db_session):
+def test_a_single_info_finding_scores_eight_not_zero(db_session):
     """A lone cosmetic finding must not collapse the whole criterion to the
     worst possible score -- this is the exact miscalibration FIX-005 corrects.
     """
@@ -94,10 +95,10 @@ def test_a_single_info_finding_scores_six_not_zero(db_session):
 
     score = normalize_dockerfile_hardening(db_session, scoring_run, criterion, [tool_result])
 
-    assert score.value == 6.0
+    assert score.value == 8.0
 
 
-def test_worst_severity_present_drives_the_score_not_finding_count(db_session):
+def test_worst_severity_sets_the_range_and_the_count_lowers_it(db_session):
     audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session)
     tool_result = _make_tool_result(
         db_session,
@@ -144,8 +145,8 @@ def test_worst_severity_present_drives_the_score_not_finding_count(db_session):
 
     score = normalize_dockerfile_hardening(db_session, scoring_run, criterion, [tool_result])
 
-    # Worst across both Dockerfiles is the single "error"-level finding -> HIGH.
-    assert score.value == 4.0
+    # Worst across both Dockerfiles is the "error"-level finding -> HIGH range, three findings.
+    assert score.value == pytest.approx(10 / 3)
 
 
 def test_maps_hadolint_level_onto_finding_severity_and_creates_one_finding_per_entry(db_session):
@@ -291,10 +292,10 @@ def test_two_hits_same_rule_same_file_get_different_fingerprints(db_session, tmp
 
 
 def test_false_positive_no_longer_weighs_on_the_score(db_session):
-    test_worst_severity_present_drives_the_score_not_finding_count(db_session)
+    test_worst_severity_sets_the_range_and_the_count_lowers_it(db_session)
 
     score = rescore_after_dismissing(
         db_session, normalize_dockerfile_hardening, lambda f: f.severity == "HIGH"
     )
 
-    assert score.value == 6.0
+    assert score.value == 5.6

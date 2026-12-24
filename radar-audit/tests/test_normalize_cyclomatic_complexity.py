@@ -1,3 +1,4 @@
+import pytest
 from radar_audit.normalizers.cyclomatic_complexity import normalize_cyclomatic_complexity
 from radar_audit.normalizers.shared import get_criterion, get_or_create_scoring_run
 from radar_audit.taxonomy.seed import seed_taxonomy
@@ -122,7 +123,7 @@ def test_scores_low_and_adds_a_finding_when_worst_complexity_is_very_high(db_ses
     score = normalize_cyclomatic_complexity(db_session, scoring_run, criterion, [tool_result])
 
     assert score is not None
-    assert score.value == 2.0
+    assert score.value == 4.0
     findings = db_session.exec(
         select(Finding).where(Finding.scoring_run_id == scoring_run.id)
     ).all()
@@ -160,7 +161,7 @@ def test_creates_a_finding_for_every_violating_function_not_just_the_worst(db_se
     score = normalize_cyclomatic_complexity(db_session, scoring_run, criterion, [tool_result])
 
     assert score is not None
-    assert score.value == 2.0  # still banded on the single worst complexity (42)
+    assert score.value == pytest.approx(4 / 3)  # range of the worst (42), three functions above 10
     findings = db_session.exec(
         select(Finding).where(Finding.scoring_run_id == scoring_run.id)
     ).all()
@@ -259,7 +260,7 @@ def test_counts_phpmd_codesize_result_with_exit_code_two(db_session):
     score = normalize_cyclomatic_complexity(db_session, scoring_run, criterion, [tool_result])
 
     assert score is not None
-    assert score.value == 6.0
+    assert score.value == 8.0
 
 
 def test_ignores_phpmd_codesize_result_with_exit_code_one(db_session):
@@ -361,7 +362,7 @@ def test_unusable_result_does_not_change_a_usable_radon_score(db_session):
     score = normalize_cyclomatic_complexity(db_session, scoring_run, criterion, [unusable, usable])
 
     assert score is not None
-    assert score.value == 6.0
+    assert score.value == 8.0
 
 
 def test_two_radon_methods_with_the_same_name_on_different_classes_get_different_fingerprints(

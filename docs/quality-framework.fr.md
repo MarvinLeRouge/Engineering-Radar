@@ -2,9 +2,9 @@
 
 ---
 
-# Quality Framework v1.0
+# Quality Framework v1.1
 
-> Statut : **gelé, 2026-08-26.** Revu point par point (taxonomie, archétypes de scoring, poids, pénalités critiques, gestion N/A/données manquantes, critères par catégorie, lacunes d'outillage) directement avec le développeur, la même discipline de revue appliquée à `open-decisions.md` pour la Phase 0. C'est la méthodologie de référence pour la Phase 3 (calibration pilote) et au-delà, selon les règles de versioning du §6.
+> Statut : **v1.0 gelée, 2026-08-26 ; règles de notation v1.1 depuis le 2026-12-24 (§6).** Revu point par point (taxonomie, archétypes de scoring, poids, pénalités critiques, gestion N/A/données manquantes, critères par catégorie, lacunes d'outillage) directement avec le développeur, la même discipline de revue appliquée à `open-decisions.md` pour la Phase 0. C'est la méthodologie de référence pour la Phase 3 (calibration pilote) et au-delà, selon les règles de versioning du §6.
 >
 > S'appuie sur `docs/system-design.md` (modèle de données §5, système de confiance §8, stratégie de versioning §9, repris tels quels, non répétés ici) et `docs/toolchain.md` (outils validés + candidats, Phase 1/Phase 2). Remplace `system-design.md`§6-7 comme référence faisant autorité pour la taxonomie/le scoring.
 
@@ -49,6 +49,8 @@ Chaque critère ci-dessous est étiqueté avec l'un des trois archétypes, afin 
 | **C : Adoption** | 4 états `DONE`(10) / `IN_PROGRESS`(calculé ou 5) / `TODO`(0) / `N/A`(exclu) | Critères « cette pratique est-elle en place », pas un gradient de qualité | D11, D12 |
 
 Les trois alimentent la même agrégation par moyenne pondérée (§3). Le `N/A` de l'archétype C et les propres conditions N/A des archétypes A/B utilisent tous la règle de gestion N/A identique (§3), pas de mécanisme séparé.
+
+**Note graduée par sévérité (v1.1 ; 2.3, 4.1, 4.2, 4.3, 4.4, 4.5)** : une forme de l'archétype A. Le pire élément fixe la note maximale (LOW 8, MEDIUM 6, HIGH 4, CRITICAL 2), et le nombre `n` d'éléments à corriger l'abaisse de moins de 2 points : `note = maximum - 2 × (n - 1) / (n + 3)`. Aucun élément donne 10. Raisons et unités comptées : [ADR 0015](adr/0015-scoring-rules-v1-1.md).
 
 ---
 
@@ -150,7 +152,7 @@ Par catégorie : objectif, archétype, preuve/outil, note de poids, confiance de
 |---|---|---|---|---|---|
 | 2.1 | Taux de réussite propre du linter | B | Ruff / ESLint / PHPStan, constats vs fichiers scannés | HAUTE | S'exécute avec la propre config du dépôt, voir note `toolchain.md` sur ESLint |
 | 2.2 | Réussite du type-checking | B | mypy / `tsc --noEmit` / PHPStan | HAUTE | |
-| 2.3 | Complexité cyclomatique | A | radon (Python, validé). JS : règle ESLint `complexity`, config détenue par l'audit (candidat). PHP : ruleset PHPMD `codesize` (candidat) | HAUTE (Python) / MOYENNE-en-attente-de-smoke-test (candidats JS, PHP identifiés le 2026-08-26, pas encore validés) | Candidats ajoutés à `toolchain.md`, toujours une lacune jusqu'au smoke-test (§5). Adopté, voir l'amendement du 2026-11-06 (§6). |
+| 2.3 | Complexité cyclomatique | A | radon (Python, validé). JS : règle ESLint `complexity`, config détenue par l'audit (candidat). PHP : ruleset PHPMD `codesize` (candidat). Note graduée (§2) : 11-20 au plus 8, 21-30 au plus 6, 31-40 au plus 4, 41 et plus au plus 2, abaissée par le nombre de fonctions au-dessus de 10 | HAUTE (Python) / MOYENNE-en-attente-de-smoke-test (candidats JS, PHP identifiés le 2026-08-26, pas encore validés) | Candidats ajoutés à `toolchain.md`, toujours une lacune jusqu'au smoke-test (§5). Adopté, voir l'amendement du 2026-11-06 (§6). |
 | 2.4 | Gate de qualité pre-commit | C | Voir D11/D12, référencé de façon croisée, pas redéfini | - | |
 | 2.5 | Duplication de code | A | jscpd (candidat, outil unique couvrant Python/JS-TS/PHP/Vue, MIT à confirmer, activement développé) | - | Lacune jusqu'au smoke-test (§5). Rejeté : PMD-CPD (nécessite un runtime JVM, aucun avantage sur jscpd ici). Adopté, voir l'amendement du 2026-11-06 (§6). |
 
@@ -168,11 +170,11 @@ Par catégorie : objectif, archétype, preuve/outil, note de poids, confiance de
 
 | # | Critère | Archétype | Preuve / outil | Confiance | Notes |
 |---|---|---|---|---|---|
-| 4.1 | Vulnérabilités de dépendances (CVE) | A | pip-audit / `pnpm audit` / `composer audit`, échelonné par sévérité | HAUTE | Alimente P2 (§3.2) |
-| 4.2 | Secrets dans l'historique suivi | A | Gitleaks, mode historique git | HAUTE | Alimente P1 (§3.2) |
-| 4.3 | Constats SAST | A | Semgrep, échelonné par sévérité | HAUTE | Taux de FP suivi par règle via la boucle de feedback `human_verdict` de D14 |
-| 4.4 | Vulnérabilités d'image conteneur | A | Scan d'image Trivy, HIGH/CRITICAL. Les vulnérabilités avec une version corrigée fixent la bande (HIGH=4, CRITICAL=2) ; celles sans correctif amont plafonnent seulement le score à 8 et restent dans le risque pondéré, affichées à part comme non corrigeables maintenant | HAUTE | `N/A` si aucune image construite localement (précondition `toolchain.md`) |
-| 4.5 | Durcissement du Dockerfile | B | Densité de constats Hadolint | HAUTE | |
+| 4.1 | Vulnérabilités de dépendances (CVE) | A | pip-audit / `pnpm audit` / `composer audit`. Note graduée (§2) sur les paquets à mettre à jour, par sous-projet ; les vulnérabilités sans correctif plafonnent seulement le score à 8 | HAUTE | Alimente P2 (§3.2) |
+| 4.2 | Secrets dans l'historique suivi | A | Gitleaks, mode historique git. Note graduée (§2) sur les secrets confirmés, toujours dans la fourchette CRITICAL ; des faux positifs probables seuls donnent 8 | HAUTE | Alimente P1 (§3.2) |
+| 4.3 | Constats SAST | A | Semgrep. Note graduée (§2) sur chaque occurrence | HAUTE | Taux de FP suivi par règle via la boucle de feedback `human_verdict` de D14 |
+| 4.4 | Vulnérabilités d'image conteneur | A | Scan d'image Trivy, HIGH/CRITICAL. Note graduée (§2) sur les paquets à mettre à jour, par image ; les vulnérabilités sans correctif amont plafonnent seulement le score à 8 et restent dans le risque pondéré, affichées à part comme non corrigeables maintenant | HAUTE | `N/A` si aucune image construite localement (précondition `toolchain.md`) |
+| 4.5 | Durcissement du Dockerfile | A | Hadolint. Note graduée (§2) sur chaque constat | HAUTE | |
 | 4.6a | Hygiène AuthN/AuthZ | A | Semgrep, rulesets registry authN/authZ (`p/security-audit` + packs spécifiques au framework), candidat, non smoke-testé | - | Couverture probablement inégale entre les stacks FastAPI/Laravel/Vue-Node, à vérifier au smoke-test ; toujours une lacune jusqu'à validation (§5) |
 | 4.6b | En-têtes de sécurité HTTP | A | mdn-http-observatory (candidat, vérification runtime contre un serveur actif, score noté) ; candidat de repli `shcheck` (présence uniquement) | - | Même précondition « nécessite un serveur actif » que Lighthouse/Playwright ; toujours une lacune jusqu'à validation (§5) |
 
@@ -313,4 +315,4 @@ Identifiant : **Quality Framework v1.0**, gelé le 2026-08-26, selon le format e
 
 **Amendement du 2026-11-05 (FEAT-034)** : un critère sans normalizer dans radar-audit est marqué `implemented = false` à chaque scoring et affiché « pas encore implémenté » au lieu d'un score. Il n'entre dans aucune moyenne de catégorie ni globale (poids redistribués entre les critères notés, comme au §3.3), et il n'est pas traité comme une donnée manquante (§3.4). Une catégorie est implémentée dès qu'un de ses critères l'est.
 
-**Décision du 2026-12-24, v1.1 (pas encore en vigueur)** : les règles de notation de 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 7.3 et 8.2 changent, pour deux raisons : certaines preuves étaient comptées deux fois, et le nombre de findings n'avait aucun effet sur les notes fondées sur la sévérité. Les raisons, la formule et les effets attendus sont dans l'[ADR 0015](adr/0015-scoring-rules-v1-1.md). Les lignes du §4 ci-dessus décrivent la v1.0 et sont mises à jour par la tâche qui implémente chaque règle (roadmap, Section 11). Contrairement aux amendements ci-dessus, ce changement incrémente l'enregistrement `MethodologyVersion`, créé avec la première nouvelle règle (FEAT-067) ; les verdicts humains sont conservés d'une version à l'autre depuis FEAT-066.
+**Version 1.1, 2026-12-24** : les règles de notation de 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 7.3 et 8.2 changent, pour deux raisons : certaines preuves étaient comptées deux fois, et le nombre de findings n'avait aucun effet sur les notes fondées sur la sévérité. Les raisons, la formule et les effets attendus sont dans l'[ADR 0015](adr/0015-scoring-rules-v1-1.md). En vigueur depuis FEAT-067 : la note graduée par sévérité sur 2.3 et 4.1 à 4.5. Encore à venir dans la même version : 7.3 et 8.2 (FEAT-068), puis 5.1 (FEAT-063) ; leurs lignes du §4 décrivent la v1.0 d'ici là, et le portfolio n'est renoté qu'une fois les trois mergées (CHORE-024). Contrairement aux amendements ci-dessus, ce changement incrémente l'enregistrement `MethodologyVersion` ; les verdicts humains sont conservés d'une version à l'autre depuis FEAT-066.

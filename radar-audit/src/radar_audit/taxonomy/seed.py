@@ -11,7 +11,7 @@ from radar_core.enums import ScoringModel
 from radar_core.models.methodology import Category, Criterion, MethodologyVersion
 from sqlmodel import Session, select
 
-TAXONOMY_PATH = Path(__file__).parent / "quality_framework_v1_0.yaml"
+TAXONOMY_PATH = Path(__file__).parent / "quality_framework_v1_1.yaml"
 
 
 def seed_taxonomy(session: Session, yaml_path: Path = TAXONOMY_PATH) -> MethodologyVersion:

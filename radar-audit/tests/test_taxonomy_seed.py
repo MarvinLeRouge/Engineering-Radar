@@ -52,7 +52,7 @@ def test_seed_taxonomy_is_idempotent(db_session):
 def test_seed_taxonomy_default_path_loads_the_real_catalog(db_session):
     version = seed_taxonomy(db_session)
 
-    assert version.version_label == "Quality Framework v1.0"
+    assert version.version_label == "Quality Framework v1.1"
 
     categories = db_session.exec(
         select(Category).where(Category.methodology_version_id == version.id)
@@ -125,3 +125,24 @@ def test_a_criterion_added_by_a_later_version_is_its_own_origin(db_session, tmp_
     added = next(c for (_, name), c in second.items() if name == "Brand new")
     assert added.origin_id is None
     assert added.stable_id == added.id
+
+
+def test_v1_1_keeps_the_categories_criteria_and_weights_of_v1_0(db_session):
+    old = seed_taxonomy(db_session, TAXONOMY_PATH.with_name("quality_framework_v1_0.yaml"))
+    new = seed_taxonomy(db_session)
+
+    def rows(version):
+        return db_session.exec(
+            select(Category.name, Category.weight, Criterion.name, Criterion.weight)
+            .join(Criterion, Criterion.category_id == Category.id)
+            .where(Category.methodology_version_id == version.id)
+            .order_by(Criterion.id)
+        ).all()
+
+    assert rows(new) == rows(old)
+    new_criteria = db_session.exec(
+        select(Criterion)
+        .join(Category, Category.id == Criterion.category_id)
+        .where(Category.methodology_version_id == new.id)
+    ).all()
+    assert all(criterion.origin_id is not None for criterion in new_criteria)

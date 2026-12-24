@@ -218,3 +218,15 @@ def test_dismissed_unfixed_vulnerability_no_longer_holds_the_score_at_eight(db_s
     )
 
     assert score.value == 10.0
+
+
+def test_failed_scan_returns_none(db_session):
+    audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session)
+    raw_output = {"image_found": True, "image": "app:latest", "stdout": "daemon error"}
+    tool_result = _make_tool_result(db_session, audit, raw_output)
+
+    score = normalize_container_image_vulnerabilities(
+        db_session, scoring_run, criterion, [tool_result]
+    )
+
+    assert score is None

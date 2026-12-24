@@ -21,22 +21,28 @@ from radar_audit.normalizers.shared import (
     is_dismissed,
     npm_dependency_names,
     save_criterion_score,
+    severity_score,
 )
 
 _RECOMMENDATION_TEXT = (
     "Fix the flagged code pattern, or add a justified suppression if it is a false positive."
 )
-_RAW_SEVERITY_MAP = {"ERROR": "HIGH", "WARNING": "MEDIUM", "INFO": "LOW"}
+# Semgrep rules use either scale.
+_RAW_SEVERITY_MAP = {
+    "ERROR": "HIGH",
+    "WARNING": "MEDIUM",
+    "INFO": "LOW",
+    "CRITICAL": "CRITICAL",
+    "HIGH": "HIGH",
+    "MEDIUM": "MEDIUM",
+    "LOW": "LOW",
+}
 _SEVERITY_ENUM = {
+    "CRITICAL": FindingSeverity.CRITICAL,
     "HIGH": FindingSeverity.HIGH,
     "MEDIUM": FindingSeverity.MEDIUM,
     "LOW": FindingSeverity.LOW,
 }
-# Worst-severity-present bands per the category-4 spec's §3.1 -- resolved but
-# provisional, pending Phase 5 portfolio-wide calibration. Semgrep's default/auto
-# config has no native CRITICAL tier, so that row is never actually reached here.
-_BAND_VALUE = {"NONE": 10.0, "LOW": 6.0, "MEDIUM": 6.0, "HIGH": 4.0, "CRITICAL": 2.0}
-_SEVERITY_RANK = {"NONE": 0, "LOW": 1, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
 # `--config auto` runs Express rules on any JS file: `reply.send(...)` in a Fastify app
 # reads as Express's `res.send`. They only apply where the code depends on express.
 _EXPRESS_RULE_PREFIX = "javascript.express."
@@ -48,7 +54,7 @@ def normalize_sast_findings(
     criterion: Criterion,
     tool_results: list[ToolResult],
 ) -> Score | None:
-    """Score static analysis findings from semgrep results, banded by worst severity present."""
+    """Score static analysis findings from semgrep results, by worst severity and count."""
     # A failed semgrep run (crash record, unparsable output, hard scan error) is
     # missing data, never a clean "no findings" result.
     relevant = [
@@ -58,7 +64,7 @@ def normalize_sast_findings(
         return None
 
     repo_path = get_repository_path(session, scoring_run)
-    worst = "NONE"
+    severities: list[FindingSeverity] = []
     for tool_result in relevant:
         for result in tool_result.raw_output["results"]:
             if _is_inapplicable_express_rule(repo_path, result):
@@ -67,13 +73,15 @@ def normalize_sast_findings(
             finding = _add_semgrep_finding(
                 session, scoring_run, criterion, tool_result, result, severity
             )
-            if is_dismissed(session, finding):
-                continue
-            if _SEVERITY_RANK.get(severity, 1) > _SEVERITY_RANK[worst]:
-                worst = severity
+            if not is_dismissed(session, finding):
+                severities.append(FindingSeverity(finding.severity))
 
     return save_criterion_score(
-        session, scoring_run, criterion, _BAND_VALUE[worst], Confidence.HIGH
+        session,
+        scoring_run,
+        criterion,
+        severity_score(severities, len(severities)),
+        Confidence.HIGH,
     )
 
 

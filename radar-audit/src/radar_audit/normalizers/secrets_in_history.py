@@ -15,7 +15,9 @@ from radar_core.models.scoring import Score, ScoringRun
 from sqlmodel import Session
 
 from radar_audit.normalizers.shared import (
+    HIGHEST_SCORE_BY_SEVERITY,
     add_finding_with_recommendation,
+    graduated_score,
     has_success_payload,
     is_dismissed,
     save_criterion_score,
@@ -48,15 +50,15 @@ def _add_secret_finding(
     criterion: Criterion,
     tool_result: ToolResult,
     finding: dict[str, Any],
-) -> bool | None:
-    """Add the finding; return whether it is pre-filtered, or None if a human dismissed it."""
+) -> Finding:
+    """Add the finding, with a LOW confidence when it is pre-filtered."""
     pre_filtered = _is_pre_filtered(finding)
     # "match" is the actual matched secret text -- the only field that
     # distinguishes two findings for the same rule in the same file
     # (gitleaks' "match"/"secret" fields, unlike line numbers, are
     # stable across unrelated edits elsewhere in the file).
     label = f"{finding['rule']}: {finding['match']}"
-    added = add_finding_with_recommendation(
+    return add_finding_with_recommendation(
         session,
         Finding(
             scoring_run_id=persisted_id(scoring_run),
@@ -75,12 +77,11 @@ def _add_secret_finding(
         ),
         _RECOMMENDATION_TEXT,
     )
-    return None if is_dismissed(session, added) else pre_filtered
 
 
-def _score_value(any_confirmed: bool, any_pre_filtered: bool) -> float:
-    if any_confirmed:
-        return 2.0
+def _score_value(confirmed: int, any_pre_filtered: bool) -> float:
+    if confirmed:
+        return graduated_score(HIGHEST_SCORE_BY_SEVERITY[FindingSeverity.CRITICAL], confirmed)
     if any_pre_filtered:
         return 8.0
     return 10.0
@@ -101,23 +102,19 @@ def normalize_secrets_in_history(
     if not relevant:
         return None
 
-    any_confirmed = False
+    # One secret found in several commits is one secret to revoke: same fingerprint.
+    confirmed: set[str | None] = set()
     any_pre_filtered = False
     for tool_result in relevant:
         for finding in tool_result.raw_output["findings"]:
-            pre_filtered = _add_secret_finding(
-                session, scoring_run, criterion, tool_result, finding
-            )
-            if pre_filtered is None:
+            added = _add_secret_finding(session, scoring_run, criterion, tool_result, finding)
+            if is_dismissed(session, added):
                 continue
-            if pre_filtered:
+            if added.confidence == Confidence.LOW:
                 any_pre_filtered = True
             else:
-                any_confirmed = True
+                confirmed.add(added.fingerprint)
 
-    # Severity bands per the category-4 spec's section 3.2 - resolved but provisional,
-    # pending Phase 5 portfolio-wide calibration: confirmed finding scores 2.0, pre-filtered
-    # finding scores 8.0, no findings score 10.0.
-    value = _score_value(any_confirmed, any_pre_filtered)
+    value = _score_value(len(confirmed), any_pre_filtered)
 
     return save_criterion_score(session, scoring_run, criterion, value, Confidence.HIGH)
