@@ -6,6 +6,7 @@ from tests.git_helpers import init_git_repo
 
 
 def _build_minimal_image(tag: str, context_dir) -> None:
+    # Image names must be unique per test: tests run in parallel against one Docker daemon.
     subprocess.run(
         ["docker", "build", "-t", tag, "-f", "-", str(context_dir)],
         input=b"FROM alpine:latest\n",
@@ -47,17 +48,17 @@ def test_reports_vulnerabilities_when_a_matching_local_image_exists(tmp_path):
 
 
 def test_root_subproject_does_not_match_a_sibling_subprojects_image_by_substring(tmp_path):
-    """A monorepo's root subproject (e.g. 'radarfixtureapp', from a root-level
+    """A monorepo's root subproject (e.g. 'radarfixturesubstring', from a root-level
     manifest) must not accidentally match a sibling subproject's hyphenated
-    image name ('radarfixtureapp-backend') just because its own name is a
-    substring of it. The distinctive 'radarfixtureapp' name is chosen so this
+    image name ('radarfixturesubstring-backend') just because its own name is a
+    substring of it. The distinctive 'radarfixturesubstring' name is chosen so this
     test can't collide with any real, unrelated image already sitting on the
     machine running the suite.
     """
-    root_path = tmp_path / "radarfixtureapp"
+    root_path = tmp_path / "radarfixturesubstring"
     backend_path = root_path / "backend"
     backend_path.mkdir(parents=True)
-    image_tag = "radarfixtureapp-backend:latest"
+    image_tag = "radarfixturesubstring-backend:latest"
     _build_minimal_image(image_tag, backend_path)
     try:
         runner = TrivyImageRunner()
@@ -73,10 +74,10 @@ def test_root_subproject_does_not_match_a_sibling_subprojects_image_by_substring
 
 
 def test_matches_a_registry_prefixed_image_by_slash_suffix(tmp_path):
-    root_path = tmp_path / "radarfixtureapp"
+    root_path = tmp_path / "radarfixtureregistry"
     backend_path = root_path / "backend"
     backend_path.mkdir(parents=True)
-    image_tag = "example.registry/radarfixtureapp/backend:latest"
+    image_tag = "example.registry/radarfixtureregistry/backend:latest"
     _build_minimal_image(image_tag, backend_path)
     try:
         runner = TrivyImageRunner()
@@ -89,13 +90,13 @@ def test_matches_a_registry_prefixed_image_by_slash_suffix(tmp_path):
 
 
 def test_distinguishes_two_sibling_subprojects_with_similarly_named_images(tmp_path):
-    root_path = tmp_path / "radarfixtureapp"
+    root_path = tmp_path / "radarfixturesiblings"
     backend_path = root_path / "backend"
     frontend_path = root_path / "frontend"
     backend_path.mkdir(parents=True)
     frontend_path.mkdir(parents=True)
-    backend_tag = "radarfixtureapp-backend:latest"
-    frontend_tag = "radarfixtureapp-frontend:latest"
+    backend_tag = "radarfixturesiblings-backend:latest"
+    frontend_tag = "radarfixturesiblings-frontend:latest"
     _build_minimal_image(backend_tag, backend_path)
     _build_minimal_image(frontend_tag, frontend_path)
     try:
@@ -112,7 +113,7 @@ def test_skips_rescanning_an_image_already_scanned_for_a_sibling_subproject(tmp_
     local image (e.g. duplicate directory basenames in an unusual layout) must
     not scan it twice and double-count its vulnerabilities.
     """
-    root_path = tmp_path / "radarfixtureapp"
+    root_path = tmp_path / "radarfixtureshared"
     # Deliberately different parents ("services" vs "legacy") so neither
     # resolves via the precise repo-subproject compound key, forcing both
     # through the plain-name fallback that this test exercises.
@@ -120,7 +121,7 @@ def test_skips_rescanning_an_image_already_scanned_for_a_sibling_subproject(tmp_
     second_path = root_path / "legacy" / "radarfixtureleaf"
     first_path.mkdir(parents=True)
     second_path.mkdir(parents=True)
-    image_tag = "radarfixtureapp-radarfixtureleaf:latest"
+    image_tag = "radarfixtureshared-radarfixtureleaf:latest"
     _build_minimal_image(image_tag, first_path)
     try:
         runner = TrivyImageRunner()
