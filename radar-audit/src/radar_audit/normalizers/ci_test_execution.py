@@ -42,7 +42,7 @@ def normalize_ci_test_execution(
                 severity=FindingSeverity.MEDIUM,
                 description="No CI workflow invokes any test command",
                 fingerprint=compute_fingerprint(
-                    criterion.id,
+                    criterion.stable_id,
                     FindingSeverity.MEDIUM,
                     None,
                     "No CI workflow invokes any test command",

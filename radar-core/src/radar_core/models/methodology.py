@@ -61,3 +61,10 @@ class Criterion(SQLModel, table=True):
     )
     # Whether radar-audit has a normalizer for this criterion; synced from its registry on score.
     implemented: bool = Field(default=False)
+    # The same criterion in the first methodology version that had it; None when this is it.
+    origin_id: int | None = Field(default=None, foreign_key="criterion.id")
+
+    @property
+    def stable_id(self) -> int | None:
+        """Id shared by this criterion across methodology versions, used in fingerprints."""
+        return self.id if self.origin_id is None else self.origin_id

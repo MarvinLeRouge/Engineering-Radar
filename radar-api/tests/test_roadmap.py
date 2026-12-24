@@ -505,3 +505,45 @@ def test_list_roadmap_items_sorted_by_priority_desc_then_title_asc_within_criter
     assert response.status_code == 200
     body = response.json()
     assert [item["title"] for item in body] == ["A item", "Z item", "B item"]
+
+
+def test_list_roadmap_items_keeps_a_criterion_together_across_methodology_versions(
+    client, db_session
+):
+    repo = _make_repository(db_session, "repo-two-versions")
+    origins = {}
+    for sha in ("a" * 40, "b" * 40):
+        finding = _make_finding_chain(db_session, repo, commit_sha=sha)
+        first = db_session.get(Criterion, finding.criterion_id)
+        second = Criterion(
+            category_id=first.category_id,
+            name="Dockerfile hardening",
+            description="...",
+            weight=1.0,
+            scoring_model=ScoringModel.FIXED_SCALE,
+            origin_id=origins.get("Dockerfile hardening"),
+        )
+        first.origin_id = origins.get(first.name)
+        db_session.add_all([first, second])
+        db_session.commit()
+        origins = {first.name: first.stable_id, second.name: second.stable_id}
+        other = Finding(
+            scoring_run_id=finding.scoring_run_id,
+            criterion_id=second.id,
+            severity=FindingSeverity.LOW,
+            description="other issue",
+            confidence=Confidence.HIGH,
+        )
+        db_session.add(other)
+        db_session.commit()
+        _make_roadmap_item(db_session, finding)
+        _make_roadmap_item(db_session, other)
+
+    body = client.get(f"/repositories/{repo.id}/roadmap").json()
+
+    assert [item["criterion_name"] for item in body] == [
+        "SAST findings",
+        "SAST findings",
+        "Dockerfile hardening",
+        "Dockerfile hardening",
+    ]

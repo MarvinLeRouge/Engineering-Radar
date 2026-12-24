@@ -115,7 +115,7 @@ def _add_dockerfile_finding(
             description=f"{finding['code']}: {finding['message']}",
             file=file,
             line=line,
-            fingerprint=compute_fingerprint(criterion.id, resolved_severity, file, label),
+            fingerprint=compute_fingerprint(criterion.stable_id, resolved_severity, file, label),
             confidence=Confidence.HIGH,
             status=FindingStatus.OPEN,
             human_verdict=HumanVerdict.UNREVIEWED,

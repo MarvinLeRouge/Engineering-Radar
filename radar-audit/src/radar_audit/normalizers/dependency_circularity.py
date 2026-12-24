@@ -98,7 +98,7 @@ def _add_cycle_finding(
             severity=FindingSeverity.MEDIUM,
             description=description,
             fingerprint=compute_fingerprint(
-                criterion.id, FindingSeverity.MEDIUM, None, description
+                criterion.stable_id, FindingSeverity.MEDIUM, None, description
             ),
             confidence=Confidence.HIGH,
             status=FindingStatus.OPEN,

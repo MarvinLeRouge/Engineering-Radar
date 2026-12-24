@@ -123,7 +123,7 @@ def _score_docvet(
                 file=file,
                 line=finding.get("line"),
                 fingerprint=compute_fingerprint(
-                    criterion.id, FindingSeverity.LOW, file, f"{symbol}: {rule}"
+                    criterion.stable_id, FindingSeverity.LOW, file, f"{symbol}: {rule}"
                 ),
                 confidence=Confidence.MEDIUM,
                 status=FindingStatus.OPEN,

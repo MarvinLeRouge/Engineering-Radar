@@ -89,7 +89,7 @@ def _dismissed_services(
                 severity=FindingSeverity.LOW,
                 description=description,
                 fingerprint=compute_fingerprint(
-                    criterion.id, FindingSeverity.LOW, None, description
+                    criterion.stable_id, FindingSeverity.LOW, None, description
                 ),
                 confidence=Confidence.HIGH,
                 status=FindingStatus.OPEN,

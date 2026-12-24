@@ -29,6 +29,7 @@ def seed_taxonomy(session: Session, yaml_path: Path = TAXONOMY_PATH) -> Methodol
     if existing is not None:
         return existing
 
+    origins = _criterion_origins(session)
     methodology_version = MethodologyVersion(version_label=version_label, notes=data.get("notes"))
     session.add(methodology_version)
     session.flush()
@@ -50,12 +51,25 @@ def seed_taxonomy(session: Session, yaml_path: Path = TAXONOMY_PATH) -> Methodol
                 description=criterion_data["description"],
                 weight=criterion_data["weight"],
                 scoring_model=ScoringModel(criterion_data["scoring_model"]),
+                origin_id=origins.get((category.name, criterion_data["name"])),
             )
             session.add(criterion)
 
     session.commit()
     session.refresh(methodology_version)
     return methodology_version
+
+
+def _criterion_origins(session: Session) -> dict[tuple[str, str], int | None]:
+    """Stable id of every known criterion, by (category, name).
+
+    shortcut: matched by name, so a renamed or moved criterion starts a new identity and
+    loses its verdicts; give the taxonomy file an explicit former name when that happens.
+    """
+    rows = session.exec(
+        select(Category, Criterion).join(Criterion, Criterion.category_id == Category.id)  # type: ignore[arg-type]
+    ).all()
+    return {(category.name, criterion.name): criterion.stable_id for category, criterion in rows}
 
 
 def sync_implemented_criteria(

@@ -68,7 +68,7 @@ def normalize_dependency_vulnerabilities(
                     severity=resolved_severity,
                     description=description,
                     fingerprint=compute_fingerprint(
-                        criterion.id, resolved_severity, None, description
+                        criterion.stable_id, resolved_severity, None, description
                     ),
                     confidence=Confidence.HIGH,
                     status=FindingStatus.OPEN,

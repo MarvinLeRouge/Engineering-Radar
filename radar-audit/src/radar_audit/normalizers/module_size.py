@@ -59,7 +59,7 @@ def normalize_module_size(
                         # this criterion, and the LOC count (already in the
                         # displayed description) fluctuates on nearly every edit.
                         fingerprint=compute_fingerprint(
-                            criterion.id, severity, file_path, "module-size-exceeded"
+                            criterion.stable_id, severity, file_path, "module-size-exceeded"
                         ),
                         confidence=Confidence.MEDIUM,
                         status=FindingStatus.OPEN,

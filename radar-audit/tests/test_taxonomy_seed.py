@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import yaml
 from radar_audit.taxonomy.seed import TAXONOMY_PATH, seed_taxonomy
 from radar_core.enums import ScoringModel
 from radar_core.models.methodology import Category, Criterion, MethodologyVersion
@@ -86,3 +87,41 @@ def test_sync_implemented_criteria_flags_exactly_the_given_criteria(db_session):
 
     flagged = {c.name for c in db_session.exec(select(Criterion)).all() if c.implemented}
     assert flagged == {criteria[0].name}
+
+
+def _seed_as(db_session, tmp_path, label, *, add_criterion=None):
+    content = SAMPLE_YAML.read_text().replace("Sample Taxonomy v0.1", label)
+    data = yaml.safe_load(content)
+    if add_criterion:
+        data["categories"][0]["criteria"].append(
+            {**data["categories"][0]["criteria"][0], "name": add_criterion}
+        )
+    path = tmp_path / f"{label}.yaml"
+    path.write_text(yaml.safe_dump(data))
+    version = seed_taxonomy(db_session, yaml_path=path)
+    rows = db_session.exec(
+        select(Category, Criterion)
+        .join(Criterion, Criterion.category_id == Category.id)
+        .where(Category.methodology_version_id == version.id)
+    ).all()
+    return {(category.name, criterion.name): criterion for category, criterion in rows}
+
+
+def test_a_criterion_keeps_its_stable_id_across_every_later_version(db_session, tmp_path):
+    first = _seed_as(db_session, tmp_path, "v1")
+    second = _seed_as(db_session, tmp_path, "v2")
+    third = _seed_as(db_session, tmp_path, "v3")
+
+    assert all(criterion.origin_id is None for criterion in first.values())
+    for key, criterion in first.items():
+        assert len({criterion.id, second[key].id, third[key].id}) == 3
+        assert criterion.id == second[key].stable_id == third[key].stable_id
+
+
+def test_a_criterion_added_by_a_later_version_is_its_own_origin(db_session, tmp_path):
+    _seed_as(db_session, tmp_path, "v1")
+    second = _seed_as(db_session, tmp_path, "v2", add_criterion="Brand new")
+
+    added = next(c for (_, name), c in second.items() if name == "Brand new")
+    assert added.origin_id is None
+    assert added.stable_id == added.id
