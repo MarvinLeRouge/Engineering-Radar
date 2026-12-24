@@ -248,6 +248,22 @@ describe('ScoreHistoryChart', () => {
       expect(chips[2]!.attributes('aria-pressed')).toBe('false')
     })
 
+    it('keeps one line per category when a new methodology version changes its id', async () => {
+      const points = [
+        makePoint(1, '2026-01-01', 5, [{ id: 10, name: 'Security', value: 4, implemented: true }]),
+        makePoint(2, '2026-02-01', 7, [{ id: 110, name: 'Security', value: 8, implemented: true }]),
+      ]
+      const wrapper = mount(ScoreHistoryChart, { props: { points } })
+
+      const chips = wrapper.findAll('.score-history-chart__metric-toggle')
+      expect(chips.map((chip) => chip.text())).toEqual(['Global score', 'Security'])
+
+      await chips[1]!.trigger('click')
+      const data = wrapper.findComponent({ name: 'LineStub' }).props('data')
+      const security = data.datasets.find((d: { label: string }) => d.label === 'Security')
+      expect(security.data.map((d: { y: number }) => d.y)).toEqual([40, 80])
+    })
+
     it('greys out a category that is not implemented yet and ignores clicks on it', async () => {
       const points = [
         makePoint(1, '2026-01-01', 5, [

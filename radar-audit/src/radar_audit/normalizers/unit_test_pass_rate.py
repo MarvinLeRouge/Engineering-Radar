@@ -131,7 +131,7 @@ def _add_abnormal_exit_finding(
             # nearly every run); subproject_path disambiguates multiple
             # subprojects crashing the same tool within one audit.
             fingerprint=compute_fingerprint(
-                criterion.id,
+                criterion.stable_id,
                 FindingSeverity.HIGH,
                 None,
                 f"{tool_result.tool_name}@{tool_result.subproject_path}: abnormal-exit",
@@ -162,7 +162,7 @@ def _add_coverage_floor_finding(
             # Label drops the exact percentage (volatile); subproject_path
             # disambiguates multiple subprojects using the same tool.
             fingerprint=compute_fingerprint(
-                criterion.id,
+                criterion.stable_id,
                 FindingSeverity.LOW,
                 None,
                 f"{tool_result.tool_name}@{tool_result.subproject_path}: coverage-floor",
@@ -198,7 +198,9 @@ def _add_failure_finding(
             description=description,
             file=file,
             line=line,
-            fingerprint=compute_fingerprint(criterion.id, FindingSeverity.LOW, file, description),
+            fingerprint=compute_fingerprint(
+                criterion.stable_id, FindingSeverity.LOW, file, description
+            ),
             confidence=Confidence.HIGH,
             status=FindingStatus.OPEN,
             human_verdict=HumanVerdict.UNREVIEWED,

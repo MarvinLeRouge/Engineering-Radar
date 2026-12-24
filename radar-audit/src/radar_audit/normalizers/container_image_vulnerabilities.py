@@ -112,7 +112,7 @@ def _add_vulnerability_finding(
             # each image's findings, and their verdicts, apart.
             file=tool_result.subproject_path,
             fingerprint=compute_fingerprint(
-                criterion.id, resolved_severity, tool_result.subproject_path, description
+                criterion.stable_id, resolved_severity, tool_result.subproject_path, description
             ),
             confidence=Confidence.HIGH,
             status=FindingStatus.OPEN,

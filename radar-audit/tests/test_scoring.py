@@ -1,4 +1,5 @@
 import pytest
+import yaml
 from radar_audit.cli import DEFAULT_RUNNERS
 from radar_audit.config import PortfolioConfig
 from radar_audit.normalizers.shared import add_finding_with_recommendation, get_criterion
@@ -734,3 +735,67 @@ def test_verdict_note_is_carried_to_a_new_audit_and_dropped_when_the_verdict_is_
         )
     ).one()
     assert latest.verdict_note is None
+
+
+def _use_next_methodology_version(db_session, tmp_path, monkeypatch):
+    from radar_audit.taxonomy.seed import TAXONOMY_PATH, seed_taxonomy
+
+    taxonomy = yaml.safe_load(TAXONOMY_PATH.read_text())
+    taxonomy["version_label"] = "Quality Framework next"
+    path = tmp_path / "next_version.yaml"
+    path.write_text(yaml.safe_dump(taxonomy))
+    monkeypatch.setattr(
+        "radar_audit.scoring.seed_taxonomy",
+        lambda session: seed_taxonomy(session, yaml_path=path),
+    )
+
+
+@pytest.mark.parametrize("new_commit", [False, True])
+def test_human_decisions_survive_a_new_methodology_version(
+    db_session, tmp_path, monkeypatch, new_commit
+):
+    from radar_core.enums import RoadmapStatus
+    from radar_core.models.roadmap import ImprovementTask, RoadmapItem
+
+    _audited_repo(db_session, tmp_path, files={"x.py": "x = 1\n"})
+    old_run = score_repository(db_session, "repo")
+    old_findings = db_session.exec(
+        select(Finding).where(Finding.scoring_run_id == old_run.id)
+    ).all()
+    old_fingerprints = {f.fingerprint for f in old_findings}
+    finding = old_findings[0]
+    fingerprint = finding.fingerprint
+    finding.human_verdict = HumanVerdict.FALSE_POSITIVE
+    finding.status = FindingStatus.WONT_FIX
+    finding.verdict_note = "kept on purpose"
+    db_session.add(finding)
+    tasks_before = {t.group_key: t.id for t in db_session.exec(select(ImprovementTask)).all()}
+    for item in db_session.exec(select(RoadmapItem)).all():
+        item.status = RoadmapStatus.IN_PROGRESS
+        db_session.add(item)
+    db_session.commit()
+
+    _use_next_methodology_version(db_session, tmp_path, monkeypatch)
+    if new_commit:
+        new_run = _new_commit_and_score(db_session, tmp_path, "next")
+    else:
+        new_run = score_repository(db_session, "repo")
+
+    assert new_run.id != old_run.id
+    assert new_run.methodology_version_id != old_run.methodology_version_id
+    new_findings = db_session.exec(
+        select(Finding).where(Finding.scoring_run_id == new_run.id)
+    ).all()
+    assert {f.fingerprint for f in new_findings} == old_fingerprints
+    carried = next(f for f in new_findings if f.fingerprint == fingerprint)
+    assert carried.human_verdict == HumanVerdict.FALSE_POSITIVE
+    assert carried.status == FindingStatus.WONT_FIX
+    assert carried.verdict_note == "kept on purpose"
+
+    tasks = db_session.exec(select(ImprovementTask)).all()
+    assert tasks
+    assert {t.group_key: t.id for t in tasks} == tasks_before
+    # The task follows its criterion into the version it was last scored under.
+    assert {t.criterion_id for t in tasks} == {f.criterion_id for f in new_findings}
+    items = db_session.exec(select(RoadmapItem)).all()
+    assert {item.status for item in items} == {RoadmapStatus.IN_PROGRESS}

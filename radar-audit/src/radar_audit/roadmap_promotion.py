@@ -97,12 +97,14 @@ def _group_findings_by_task(
 
 
 def _compute_group_key(finding: Finding, criterion: Criterion) -> str:
+    stable_id = criterion.stable_id
+    assert stable_id is not None
     atomic = finding.file is None or criterion.name in _ATOMIC_CRITERION_NAMES
     if atomic:
         return compute_task_group_key(
-            finding.criterion_id, finding.file, atomic_finding_fingerprint=finding.fingerprint
+            stable_id, finding.file, atomic_finding_fingerprint=finding.fingerprint
         )
-    return compute_task_group_key(finding.criterion_id, finding.file)
+    return compute_task_group_key(stable_id, finding.file)
 
 
 def _upsert_task(
@@ -129,6 +131,7 @@ def _upsert_task(
         )
     else:
         task.title = title
+        task.criterion_id = persisted_id(criterion)
         task.description = description
     session.add(task)
     # Flush (not commit) to get task.id assigned without ending the

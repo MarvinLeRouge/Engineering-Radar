@@ -101,10 +101,10 @@ def _add_hotspot_finding(
             magnitude=float(block["complexity"]),
             # Same label convention as 2.3's finding for the same block
             # (qualified name, not the volatile complexity value), but a
-            # different criterion_id -- so this fingerprint is distinct
+            # different criterion -- so this fingerprint is distinct
             # from 2.3's for the exact same function, by design.
             fingerprint=compute_fingerprint(
-                criterion.id,
+                criterion.stable_id,
                 FindingSeverity.MEDIUM,
                 block.get("file"),
                 block.get("name") or "function",

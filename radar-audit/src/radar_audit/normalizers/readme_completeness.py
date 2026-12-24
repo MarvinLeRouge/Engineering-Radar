@@ -168,7 +168,9 @@ def _add_finding(
             criterion_id=persisted_id(criterion),
             severity=FindingSeverity.LOW,
             description=description,
-            fingerprint=compute_fingerprint(criterion.id, FindingSeverity.LOW, None, description),
+            fingerprint=compute_fingerprint(
+                criterion.stable_id, FindingSeverity.LOW, None, description
+            ),
             confidence=Confidence.MEDIUM,
             status=FindingStatus.OPEN,
             human_verdict=HumanVerdict.UNREVIEWED,

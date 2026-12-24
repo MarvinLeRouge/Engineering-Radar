@@ -1,10 +1,11 @@
+import yaml
 from radar_audit.normalizers.shared import (
     add_finding_with_recommendation,
     get_criterion,
     get_or_create_scoring_run,
 )
 from radar_audit.roadmap_promotion import promote_improvement_tasks
-from radar_audit.taxonomy.seed import seed_taxonomy
+from radar_audit.taxonomy.seed import TAXONOMY_PATH, seed_taxonomy
 from radar_core.enums import Confidence, FindingSeverity, FindingStatus, HumanVerdict, RoadmapStatus
 from radar_core.finding_fingerprint import compute_fingerprint
 from radar_core.models.audit import Audit
@@ -246,3 +247,28 @@ def test_duplication_priority_counts_distinct_files_across_a_collided_group(db_s
     ).one()
     # 3 distinct files (a.js, b.js, c.js) x LOW severity (rank 1.0) / 1 = 3.0
     assert roadmap_item.priority == 3.0
+
+
+def test_a_file_level_task_survives_a_new_methodology_version(db_session, tmp_path):
+    _, audit, first_run, mv = _setup(db_session)
+    old = get_criterion(db_session, mv.id, "Code quality", "Linter clean pass rate")
+    _add_finding(db_session, first_run, old, "E501: line too long", "src/a.py")
+    promote_improvement_tasks(db_session, first_run)
+    item = db_session.exec(select(RoadmapItem)).one()
+    item.status = RoadmapStatus.IN_PROGRESS
+    db_session.add(item)
+    db_session.commit()
+
+    taxonomy = yaml.safe_load(TAXONOMY_PATH.read_text())
+    taxonomy["version_label"] = "Quality Framework next"
+    path = tmp_path / "next.yaml"
+    path.write_text(yaml.safe_dump(taxonomy))
+    next_version = seed_taxonomy(db_session, yaml_path=path)
+    new = get_criterion(db_session, next_version.id, "Code quality", "Linter clean pass rate")
+    second_run = get_or_create_scoring_run(db_session, audit, next_version)
+    _add_finding(db_session, second_run, new, "E501: line too long", "src/a.py")
+    promote_improvement_tasks(db_session, second_run)
+
+    task = db_session.exec(select(ImprovementTask)).one()
+    assert task.criterion_id == new.id != old.id
+    assert db_session.exec(select(RoadmapItem)).one().status == RoadmapStatus.IN_PROGRESS

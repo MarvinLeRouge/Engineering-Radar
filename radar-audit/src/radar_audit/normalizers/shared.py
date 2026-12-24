@@ -140,7 +140,7 @@ def add_repo_level_finding(
             severity=severity,
             description=description,
             fingerprint=compute_fingerprint(
-                criterion.id, FindingSeverity.INFO, None, fingerprint_label
+                criterion.stable_id, FindingSeverity.INFO, None, fingerprint_label
             ),
             confidence=Confidence.MEDIUM,
             status=FindingStatus.OPEN,
@@ -174,7 +174,7 @@ def add_tool_finding(
             description=description,
             file=file,
             line=line,
-            fingerprint=compute_fingerprint(criterion.id, severity, file, description),
+            fingerprint=compute_fingerprint(criterion.stable_id, severity, file, description),
             confidence=confidence,
             status=FindingStatus.OPEN,
             human_verdict=HumanVerdict.UNREVIEWED,
@@ -371,7 +371,7 @@ def _add_design_doc_finding(
             tool_result_id=tool_result.id,
             severity=FindingSeverity.LOW,
             description=description,
-            fingerprint=compute_fingerprint(criterion.id, FindingSeverity.LOW, None, label),
+            fingerprint=compute_fingerprint(criterion.stable_id, FindingSeverity.LOW, None, label),
             confidence=Confidence.MEDIUM,
             status=FindingStatus.OPEN,
             human_verdict=HumanVerdict.UNREVIEWED,

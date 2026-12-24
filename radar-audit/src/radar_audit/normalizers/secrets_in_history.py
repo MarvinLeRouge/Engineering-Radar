@@ -67,7 +67,7 @@ def _add_secret_finding(
             file=finding["file"],
             line=finding["line"],
             fingerprint=compute_fingerprint(
-                criterion.id, FindingSeverity.HIGH, finding["file"], label
+                criterion.stable_id, FindingSeverity.HIGH, finding["file"], label
             ),
             confidence=Confidence.LOW if pre_filtered else Confidence.HIGH,
             status=FindingStatus.OPEN,

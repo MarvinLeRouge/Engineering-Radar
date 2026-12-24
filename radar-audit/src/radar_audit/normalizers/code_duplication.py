@@ -66,7 +66,7 @@ def normalize_code_duplication(
                 # any edit anywhere in either file, while the fragment only
                 # changes if the duplicated content itself is edited.
                 fingerprint=compute_fingerprint(
-                    criterion.id,
+                    criterion.stable_id,
                     FindingSeverity.LOW,
                     first["name"],
                     f"{second['name']}:{duplicate.get('fragment', '')}",

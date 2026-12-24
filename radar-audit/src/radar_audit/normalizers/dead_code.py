@@ -106,7 +106,7 @@ def _add_dead_code_finding(
             description=item["description"],
             file=item.get("file"),
             line=item.get("line"),
-            fingerprint=compute_fingerprint(criterion.id, severity, item.get("file"), label),
+            fingerprint=compute_fingerprint(criterion.stable_id, severity, item.get("file"), label),
             confidence=_confidence_for_tool(tool_result.tool_name),
             status=FindingStatus.OPEN,
             human_verdict=HumanVerdict.UNREVIEWED,

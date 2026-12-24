@@ -105,7 +105,8 @@ ChartJS.register(LineController, LineElement, PointElement, LinearScale, TimeSca
 const props = defineProps<{ points: ScoreHistoryPoint[] }>()
 const emit = defineEmits<{ 'select-point': [scoringRunId: number] }>()
 
-type MetricId = 'global' | number
+// A category's name, not its id: ids change with each methodology version.
+type MetricId = string
 
 // tokens.css has a single static :root block, no dark-mode/media-query
 // mechanism -- these are read once per computed re-evaluation but are not
@@ -137,14 +138,14 @@ const chartPlugins = [lastPointValueLabelPlugin]
 const NOT_IMPLEMENTED = 'Not implemented yet'
 
 // "Global" plus every category seen across the history, in first-seen
-// order (stable for one methodology version, which is the common case).
+// order.
 // A category stays listed, greyed out, while no criterion of it is implemented.
 const metrics = computed<{ id: MetricId; name: string; implemented: boolean }[]>(() => {
-  const seen = new Map<number, { name: string; implemented: boolean }>()
+  const seen = new Map<string, { name: string; implemented: boolean }>()
   for (const point of props.points) {
     for (const category of point.categories) {
-      const known = seen.get(category.id)
-      seen.set(category.id, {
+      const known = seen.get(category.name)
+      seen.set(category.name, {
         name: category.name,
         // Only an explicit false greys a category out: an older API sends no flag.
         implemented: (known?.implemented ?? false) || category.implemented !== false,
@@ -152,7 +153,7 @@ const metrics = computed<{ id: MetricId; name: string; implemented: boolean }[]>
     }
   }
   return [
-    { id: 'global' as MetricId, name: 'Global score', implemented: true },
+    { id: 'global', name: 'Global score', implemented: true },
     ...Array.from(seen, ([id, metric]) => ({ id, ...metric })),
   ]
 })
@@ -215,7 +216,7 @@ const selectedMetrics = computed(() => metrics.value.filter((metric) => isSelect
 // Plotted on the 0-100 display scale: axis, tooltip and list all read the same numbers.
 function valueForMetric(point: ScoreHistoryPoint, id: MetricId): number | null {
   if (id === 'global') return toHundred(point.global_score)
-  return toHundred(point.categories.find((category) => category.id === id)?.value ?? null)
+  return toHundred(point.categories.find((category) => category.name === id)?.value ?? null)
 }
 
 function formatMetricLabel(label: string, value: number | null): string {

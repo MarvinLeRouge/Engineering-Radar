@@ -13,6 +13,7 @@ from radar_core.models.methodology import Category, Criterion
 from radar_core.models.repository import Repository
 from radar_core.models.roadmap import ImprovementTask, RoadmapItem
 from radar_core.models.scoring import ScoringRun
+from sqlalchemy import func
 from sqlmodel import Session, col, select
 
 from radar_api.auth import require_api_key
@@ -81,7 +82,9 @@ def list_roadmap_items(
         .distinct()
         .order_by(
             Category.order,  # type: ignore[arg-type]
-            Criterion.id,  # type: ignore[arg-type]
+            Category.name,
+            # Same criterion, whichever methodology version its task was last scored under.
+            func.coalesce(Criterion.origin_id, Criterion.id),
             col(RoadmapItem.priority).desc(),
             ImprovementTask.title,
         )

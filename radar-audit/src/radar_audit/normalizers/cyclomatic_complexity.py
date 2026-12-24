@@ -114,7 +114,7 @@ def _add_complexity_finding(
             # label: it's the volatile part that churns on every edit, while
             # the qualified block name is stable.
             fingerprint=compute_fingerprint(
-                criterion.id, severity, block.get("file"), block.get("name") or "function"
+                criterion.stable_id, severity, block.get("file"), block.get("name") or "function"
             ),
             confidence=tool_confidence,
             status=FindingStatus.OPEN,

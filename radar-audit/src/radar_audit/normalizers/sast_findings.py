@@ -103,7 +103,7 @@ def _add_semgrep_finding(
             file=file,
             line=result["start"]["line"],
             fingerprint=compute_fingerprint(
-                criterion.id, resolved_severity, file, semgrep_fingerprint
+                criterion.stable_id, resolved_severity, file, semgrep_fingerprint
             ),
             confidence=Confidence.HIGH,
             status=FindingStatus.OPEN,
