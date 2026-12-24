@@ -14,9 +14,12 @@ from radar_core.models.scoring import Score, ScoringRun
 from sqlmodel import Session
 
 from radar_audit.normalizers.shared import (
+    UNFIXED_ONLY_SCORE,
     add_finding_with_recommendation,
+    has_success_payload,
     is_dismissed,
     save_criterion_score,
+    severity_score,
 )
 
 _FIXABLE_RECOMMENDATION = (
@@ -26,14 +29,6 @@ _UNFIXED_RECOMMENDATION = (
     "No upstream fix yet ({status}): track it, or move to a base image without {pkg}."
 )
 _SEVERITY_ENUM = {"HIGH": FindingSeverity.HIGH, "CRITICAL": FindingSeverity.CRITICAL}
-# Trivy is invoked with --severity HIGH,CRITICAL (per toolchain.md), so only these
-# two rows of the band table are ever reachable -- provisional pending Phase 5
-# portfolio-wide calibration, per the category-4 spec's §3.1.
-_BAND_VALUE = {"NONE": 10.0, "HIGH": 4.0, "CRITICAL": 2.0}
-_SEVERITY_RANK = {"NONE": 0, "HIGH": 1, "CRITICAL": 2}
-# Vulnerabilities nobody can patch yet still weigh on the score, but only down to this
-# ceiling: the bands above are kept for what the maintainer can fix today.
-_UNFIXED_ONLY_VALUE = 8.0
 
 
 def normalize_container_image_vulnerabilities(
@@ -44,21 +39,26 @@ def normalize_container_image_vulnerabilities(
 ) -> Score | None:
     """Score built container images by their Trivy-reported vulnerabilities, one finding each.
 
-    Fixable vulnerabilities set the severity band; vulnerabilities without an upstream
-    fix only cap the score at 8.0.
+    Fixable vulnerabilities set the score by worst severity and number of packages to
+    update; vulnerabilities without an upstream fix only cap it at 8.0.
     """
     relevant = [
         r
         for r in tool_results
-        if r.tool_name == "trivy-image" and r.raw_output.get("image_found") is True
+        if r.tool_name == "trivy-image"
+        and r.raw_output.get("image_found") is True
+        # A failed scan is missing data, never a clean "no vulnerabilities" result.
+        and has_success_payload(r, "vulnerabilities")
     ]
     if not relevant:
         return None
 
-    worst, has_unfixed = _record_vulnerabilities(session, scoring_run, criterion, relevant)
-    value = _BAND_VALUE[worst]
-    if worst == "NONE" and has_unfixed:
-        value = _UNFIXED_ONLY_VALUE
+    severities, packages, has_unfixed = _record_vulnerabilities(
+        session, scoring_run, criterion, relevant
+    )
+    value = severity_score(severities, len(packages))
+    if not packages and has_unfixed:
+        value = UNFIXED_ONLY_SCORE
     return save_criterion_score(session, scoring_run, criterion, value, Confidence.HIGH)
 
 
@@ -67,12 +67,17 @@ def _record_vulnerabilities(
     scoring_run: ScoringRun,
     criterion: Criterion,
     relevant: list[ToolResult],
-) -> tuple[str, bool]:
-    """Persist one finding per vulnerability; return (worst fixable severity, any unfixed left)."""
-    worst = "NONE"
+) -> tuple[set[FindingSeverity], set[tuple[int | None, str]], bool]:
+    """Persist one finding per vulnerability.
+
+    Returns the severities and the (image result, package) pairs of the fixable ones, and
+    whether any vulnerability without a fix is left.
+    """
+    severities: set[FindingSeverity] = set()
+    packages: set[tuple[int | None, str]] = set()
     has_unfixed = False
     for tool_result in relevant:
-        for vuln in tool_result.raw_output.get("vulnerabilities", []):
+        for vuln in tool_result.raw_output["vulnerabilities"]:
             severity = vuln.get("severity", "HIGH")
             fix_available = bool(vuln.get("fix_version"))
             finding = _add_vulnerability_finding(
@@ -82,9 +87,10 @@ def _record_vulnerabilities(
                 continue
             if not fix_available:
                 has_unfixed = True
-            elif _SEVERITY_RANK.get(severity, 1) > _SEVERITY_RANK[worst]:
-                worst = severity
-    return worst, has_unfixed
+                continue
+            severities.add(FindingSeverity(finding.severity))
+            packages.add((tool_result.id, vuln["pkg"]))
+    return severities, packages, has_unfixed
 
 
 def _add_vulnerability_finding(

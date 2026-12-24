@@ -2,9 +2,9 @@
 
 ---
 
-# Quality Framework v1.0
+# Quality Framework v1.1
 
-> Status: **frozen, 2026-08-26.** Reviewed point-by-point (taxonomy, scoring archetypes, weights, critical penalties, N/A/missing-data handling, per-category criteria, toolchain gaps) directly with the developer, the same review discipline applied to `open-decisions.md` for Phase 0. This is the reference methodology for Phase 3 (pilot calibration) and beyond, per the versioning rules in §6.
+> Status: **v1.0 frozen, 2026-08-26; v1.1 scoring rules since 2026-12-24 (§6).** Reviewed point-by-point (taxonomy, scoring archetypes, weights, critical penalties, N/A/missing-data handling, per-category criteria, toolchain gaps) directly with the developer, the same review discipline applied to `open-decisions.md` for Phase 0. This is the reference methodology for Phase 3 (pilot calibration) and beyond, per the versioning rules in §6.
 >
 > Builds on `docs/system-design.md` (data model §5, confidence system §8, versioning strategy §9, carried forward unchanged, not repeated here) and `docs/toolchain.md` (validated + candidate tools, Phase 1/Phase 2). Supersedes `system-design.md`§6-7 as the authoritative taxonomy/scoring reference.
 
@@ -49,6 +49,8 @@ Every criterion below is tagged with one of three archetypes, so the catalog doe
 | **C: Adoption** | 4-state `DONE`(10) / `IN_PROGRESS`(computed or 5) / `TODO`(0) / `N/A`(excluded) | "Is this practice in place" criteria, not a quality gradient | D11, D12 |
 
 All three feed the same weighted-average aggregation (§3). Archetype C's `N/A` and archetype A/B's own N/A conditions both use the identical N/A handling rule (§3), no separate mechanism.
+
+**Graduated severity score (v1.1; 2.3, 4.1, 4.2, 4.3, 4.4, 4.5)**: a form of archetype A. The worst item sets the highest score (LOW 8, MEDIUM 6, HIGH 4, CRITICAL 2), and the number `n` of items to fix lowers it by less than 2 points: `score = highest - 2 × (n - 1) / (n + 3)`. No item gives 10. Reasons and units counted: [ADR 0015](adr/0015-scoring-rules-v1-1.md).
 
 ---
 
@@ -150,7 +152,7 @@ Per category: objective, archetype, evidence/tool, weight note, confidence basel
 |---|---|---|---|---|---|
 | 2.1 | Linter clean pass rate | B | Ruff / ESLint / PHPStan, findings vs. files scanned | HIGH | Runs against the repo's own config, per `toolchain.md` note on ESLint |
 | 2.2 | Type-checking pass | B | mypy / `tsc --noEmit` / PHPStan | HIGH | |
-| 2.3 | Cyclomatic complexity | A | radon (Python, validated). JS: ESLint `complexity` rule, audit-owned config (candidate). PHP: PHPMD `codesize` ruleset (candidate) | HIGH (Python) / MEDIUM-pending-smoke-test (JS, PHP candidates identified 2026-08-26, not yet validated) | Candidates added to `toolchain.md`, still gap until smoke-tested (§5). Adopted, see the 2026-11-06 amendment (§6). |
+| 2.3 | Cyclomatic complexity | A | radon (Python, validated). JS: ESLint `complexity` rule, audit-owned config (candidate). PHP: PHPMD `codesize` ruleset (candidate). Graduated score (§2): 11-20 at most 8, 21-30 at most 6, 31-40 at most 4, 41 and above at most 2, lowered by the number of functions above 10 | HIGH (Python) / MEDIUM-pending-smoke-test (JS, PHP candidates identified 2026-08-26, not yet validated) | Candidates added to `toolchain.md`, still gap until smoke-tested (§5). Adopted, see the 2026-11-06 amendment (§6). |
 | 2.4 | Pre-commit quality gate | C | See D11/D12, cross-referenced, not redefined | - | |
 | 2.5 | Code duplication | A | jscpd (candidate, single tool covering Python/JS-TS/PHP/Vue, MIT to confirm, actively developed) | - | Gap until smoke-tested (§5). Rejected: PMD-CPD (needs a JVM runtime, no advantage over jscpd here). Adopted, see the 2026-11-06 amendment (§6). |
 
@@ -168,11 +170,11 @@ Per category: objective, archetype, evidence/tool, weight note, confidence basel
 
 | # | Criterion | Archetype | Evidence / tool | Confidence | Notes |
 |---|---|---|---|---|---|
-| 4.1 | Dependency vulnerabilities (CVE) | A | pip-audit / `pnpm audit` / `composer audit`, severity-tiered | HIGH | Feeds P2 (§3.2) |
-| 4.2 | Secrets in tracked history | A | Gitleaks, git-history mode | HIGH | Feeds P1 (§3.2) |
-| 4.3 | SAST findings | A | Semgrep, severity-tiered | HIGH | FP rate tracked per-rule via D14's `human_verdict` feedback loop |
-| 4.4 | Container image vulnerabilities | A | Trivy image scan, HIGH/CRITICAL. Vulnerabilities with a fixed version set the band (HIGH=4, CRITICAL=2); those with no upstream fix yet only cap the score at 8 and stay in the weighted risk, shown apart as not fixable now | HIGH | `N/A` if no locally built image (`toolchain.md` precondition) |
-| 4.5 | Dockerfile hardening | B | Hadolint findings density | HIGH | |
+| 4.1 | Dependency vulnerabilities (CVE) | A | pip-audit / `pnpm audit` / `composer audit`. Graduated score (§2) on the packages to update, per sub-project; vulnerabilities with no fix yet only cap the score at 8 | HIGH | Feeds P2 (§3.2) |
+| 4.2 | Secrets in tracked history | A | Gitleaks, git-history mode. Graduated score (§2) on confirmed secrets, always in the CRITICAL range; probable false positives alone give 8 | HIGH | Feeds P1 (§3.2) |
+| 4.3 | SAST findings | A | Semgrep. Graduated score (§2) on each occurrence | HIGH | FP rate tracked per-rule via D14's `human_verdict` feedback loop |
+| 4.4 | Container image vulnerabilities | A | Trivy image scan, HIGH/CRITICAL. Graduated score (§2) on the packages to update, per image; vulnerabilities with no upstream fix yet only cap the score at 8 and stay in the weighted risk, shown apart as not fixable now | HIGH | `N/A` if no locally built image (`toolchain.md` precondition) |
+| 4.5 | Dockerfile hardening | A | Hadolint. Graduated score (§2) on each finding | HIGH | |
 | 4.6a | AuthN/authZ hygiene | A | Semgrep, registry authN/authZ rulesets (`p/security-audit` + framework-specific packs), candidate, not smoke-tested | - | Coverage likely uneven across FastAPI/Laravel/Vue-Node stacks, to verify at smoke-test; still gap until validated (§5) |
 | 4.6b | HTTP security headers | A | mdn-http-observatory (candidate, runtime check against a running server, graded score); fallback candidate `shcheck` (presence-only) | - | Same "needs a running server" precondition as Lighthouse/Playwright; still gap until validated (§5) |
 
@@ -313,4 +315,4 @@ Identifier: **Quality Framework v1.0**, frozen 2026-08-26, per the format and bu
 
 **Amendment 2026-11-05 (FEAT-034)**: a criterion with no normalizer in radar-audit is flagged `implemented = false` on each scoring run and reported as "not implemented yet" instead of a score. It enters no category or global average (weights are redistributed among scored criteria, as in §3.3), and it is not treated as missing data (§3.4). A category is implemented when at least one of its criteria is.
 
-**Decision 2026-12-24, v1.1 (not in force yet)**: the scoring rules of 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 7.3 and 8.2 change, for two reasons: some evidence was counted twice, and the number of findings had no effect on severity-based scores. The reasons, the formula and the expected effects are in [ADR 0015](adr/0015-scoring-rules-v1-1.md). The §4 rows above describe v1.0 and are updated by the task that implements each rule (roadmap, Section 11). Unlike the amendments above, this change bumps the `MethodologyVersion` record, created with the first new rule (FEAT-067); human verdicts carry over between versions since FEAT-066.
+**Version 1.1, 2026-12-24**: the scoring rules of 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 7.3 and 8.2 change, for two reasons: some evidence was counted twice, and the number of findings had no effect on severity-based scores. The reasons, the formula and the expected effects are in [ADR 0015](adr/0015-scoring-rules-v1-1.md). In force since FEAT-067: the graduated severity score on 2.3 and 4.1 to 4.5. Still to come under the same version: 7.3 and 8.2 (FEAT-068), then 5.1 (FEAT-063); their §4 rows describe v1.0 until then, and the portfolio is only re-scored once all three are merged (CHORE-024). Unlike the amendments above, this change bumps the `MethodologyVersion` record; human verdicts carry over between versions since FEAT-066.

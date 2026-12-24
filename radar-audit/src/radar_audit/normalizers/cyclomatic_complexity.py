@@ -16,6 +16,7 @@ from sqlmodel import Session
 from radar_audit.normalizers.shared import (
     add_finding_with_recommendation,
     band_value,
+    graduated_score,
     is_dismissed,
     save_criterion_score,
     worst_of,
@@ -33,10 +34,8 @@ _USABLE_EXIT_CODES_BY_TOOL = {
     "phpmd-codesize": {0, 2},
 }
 _RELEVANT_TOOLS = set(_USABLE_EXIT_CODES_BY_TOOL)
-# Bands: <=10->10, 11-20->6, 21-30->4, >30->2 (spec §3.3). Resolved during
-# design but provisional -- not yet calibrated against real portfolio data
-# (spec §11), same discipline as 2.1's 30-line/400-LOC thresholds.
-_BANDS: tuple[tuple[int, float], ...] = ((10, 10.0), (20, 6.0), (30, 4.0))
+# Highest score by worst complexity (ADR 0015); the number of functions above 10 lowers it.
+_BANDS: tuple[tuple[int, float], ...] = ((10, 10.0), (20, 8.0), (30, 6.0), (40, 4.0))
 _ABOVE_HIGHEST_BAND_VALUE = 2.0
 _WORST_COMPLEXITY_THRESHOLD_FOR_FINDING = 10
 _RECOMMENDATION_TEXT = (
@@ -50,7 +49,7 @@ def normalize_cyclomatic_complexity(
     criterion: Criterion,
     tool_results: list[ToolResult],
 ) -> Score | None:
-    """Score cyclomatic complexity by the worst function complexity across the complexity tools."""
+    """Score cyclomatic complexity by the worst function and the number of functions above 10."""
     relevant = [
         r
         for r in tool_results
@@ -76,17 +75,17 @@ def _score_tool_result(
     if not blocks:
         return None
     tool_confidence = _confidence_for_tool(tool_result.tool_name)
-    counted = []
+    counted: list[int] = []
     for block in blocks:
-        if int(block["complexity"]) > _WORST_COMPLEXITY_THRESHOLD_FOR_FINDING:
+        complexity = int(block["complexity"])
+        if complexity > _WORST_COMPLEXITY_THRESHOLD_FOR_FINDING:
             finding = _add_complexity_finding(
                 session, scoring_run, criterion, tool_result, block, tool_confidence
             )
-            if is_dismissed(session, finding):
-                continue
-        counted.append(block)
-    worst_complexity = max((int(b["complexity"]) for b in counted), default=0)
-    return band_value(worst_complexity, _BANDS, _ABOVE_HIGHEST_BAND_VALUE), tool_confidence
+            if not is_dismissed(session, finding):
+                counted.append(complexity)
+    highest = band_value(max(counted, default=0), _BANDS, _ABOVE_HIGHEST_BAND_VALUE)
+    return graduated_score(highest, len(counted)), tool_confidence
 
 
 def _add_complexity_finding(

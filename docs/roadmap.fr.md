@@ -241,7 +241,7 @@ Corriger d'abord les notes existantes, puis ajouter les critères manquants. Rai
 
 - [x] FEAT-066 - Conserver les verdicts humains et les statuts de la roadmap d'une version de méthodologie à l'autre (chaque critère garde une identité stable ; les tendances du dashboard suivent les catégories par leur nom)
 - [x] FIX-052 - Les tâches d'amélioration sont identifiées par critère et fichier sans le dépôt, donc deux dépôts avec un finding au même endroit partagent une seule tâche et son statut de roadmap ; à corriger avant que CHORE-024 ne renote tout le portfolio
-- [ ] FEAT-067 - Créer le Quality Framework v1.1 avec sa première règle : note graduée par sévérité sur 2.3, 4.1, 4.2, 4.3, 4.4 et 4.5 : le pire élément fixe la fourchette, le nombre d'éléments à corriger y place la note
+- [x] FEAT-067 - Créer le Quality Framework v1.1 avec sa première règle : note graduée par sévérité sur 2.3, 4.1, 4.2, 4.3, 4.4 et 4.5 : le pire élément fixe la fourchette, le nombre d'éléments à corriger y place la note
 - [ ] FEAT-068 - 7.3 renvoie à 4.5 et 8.2 renvoie à 1.2 : affichés dans le rapport, sans poids ni findings
 - FEAT-063 (Section 10) - 5.1 croise la complexité avec le churn git
 - [ ] CHORE-024 - Renoter le portfolio en v1.1 une fois les règles ci-dessus mergées, et consigner les notes avant/après

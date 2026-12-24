@@ -12,13 +12,16 @@ from radar_core.models.scoring import Score, ScoringRun
 from sqlmodel import Session
 
 from radar_audit.normalizers.shared import (
+    UNFIXED_ONLY_SCORE,
     add_finding_with_recommendation,
     has_success_payload,
     is_dismissed,
     save_criterion_score,
+    severity_score,
 )
 
 _RELEVANT_TOOLS = {"pip-audit", "pnpm-audit", "composer-audit"}
+_UNFIXED_RECOMMENDATION_TEXT = "No fixed version yet: watch the advisory, or replace the package."
 _RECOMMENDATION_TEXT = (
     "Upgrade the vulnerable dependency to a patched version, or apply the available fix."
 )
@@ -28,10 +31,6 @@ _SEVERITY_ENUM = {
     "MEDIUM": FindingSeverity.MEDIUM,
     "LOW": FindingSeverity.LOW,
 }
-# Worst-severity-present bands per the category-4 spec's section 3.1 - resolved but
-# provisional, pending Phase 5 portfolio-wide calibration.
-_BAND_VALUE = {"NONE": 10.0, "LOW": 6.0, "MEDIUM": 6.0, "HIGH": 4.0, "CRITICAL": 2.0}
-_SEVERITY_RANK = {"NONE": 0, "LOW": 1, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
 
 
 def normalize_dependency_vulnerabilities(
@@ -40,7 +39,10 @@ def normalize_dependency_vulnerabilities(
     criterion: Criterion,
     tool_results: list[ToolResult],
 ) -> Score | None:
-    """Score declared dependency vulnerabilities from pip-audit, pnpm-audit and composer-audit."""
+    """Score vulnerable dependencies by worst severity and number of packages to update.
+
+    Vulnerabilities without a fix only cap the score at 8.0.
+    """
     relevant = [
         r
         for r in tool_results
@@ -53,11 +55,15 @@ def normalize_dependency_vulnerabilities(
     if not relevant:
         return None
 
-    worst = "NONE"
+    severities: set[FindingSeverity] = set()
+    packages: set[tuple[int | None, str]] = set()
+    has_unfixed = False
     for tool_result in relevant:
         for vuln in tool_result.raw_output["vulnerabilities"]:
             severity = vuln.get("severity", "MEDIUM")
             resolved_severity = _SEVERITY_ENUM.get(severity, FindingSeverity.MEDIUM)
+            # Results stored before the runners reported it carry no flag: assumed fixable.
+            fix_available = vuln.get("fix_available", True)
             description = f"{vuln['id']}: vulnerable dependency {vuln['package']}"
             finding = add_finding_with_recommendation(
                 session,
@@ -73,14 +79,19 @@ def normalize_dependency_vulnerabilities(
                     confidence=Confidence.HIGH,
                     status=FindingStatus.OPEN,
                     human_verdict=HumanVerdict.UNREVIEWED,
+                    fix_available=fix_available,
                 ),
-                _RECOMMENDATION_TEXT,
+                _RECOMMENDATION_TEXT if fix_available else _UNFIXED_RECOMMENDATION_TEXT,
             )
             if is_dismissed(session, finding):
                 continue
-            if _SEVERITY_RANK.get(severity, 1) > _SEVERITY_RANK[worst]:
-                worst = severity
+            if not fix_available:
+                has_unfixed = True
+                continue
+            severities.add(resolved_severity)
+            packages.add((tool_result.id, vuln["package"]))
 
-    return save_criterion_score(
-        session, scoring_run, criterion, _BAND_VALUE[worst], Confidence.HIGH
-    )
+    value = severity_score(severities, len(packages))
+    if not packages and has_unfixed:
+        value = UNFIXED_ONLY_SCORE
+    return save_criterion_score(session, scoring_run, criterion, value, Confidence.HIGH)

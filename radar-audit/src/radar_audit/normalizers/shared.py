@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from operator import itemgetter
 from pathlib import Path
 
@@ -57,7 +57,7 @@ def get_criterion(
     criterion_name: str,
 ) -> Criterion:
     """Look up a seeded Criterion by its category and criterion name, exactly as seeded from
-    quality_framework_v1_0.yaml.
+    the taxonomy YAML file.
     """
     criterion = session.exec(
         select(Criterion)
@@ -214,6 +214,30 @@ def band_value(measure: float, bands: tuple[tuple[float, float], ...], above_val
         if measure <= upper_bound:
             return value
     return above_value
+
+
+# Highest score a severity allows (ADR 0015); the number of items lowers it by less than 2.
+HIGHEST_SCORE_BY_SEVERITY = {
+    FindingSeverity.LOW: 8.0,
+    FindingSeverity.MEDIUM: 6.0,
+    FindingSeverity.HIGH: 4.0,
+    FindingSeverity.CRITICAL: 2.0,
+}
+# Score left when every remaining vulnerability has no upstream fix, whatever their number.
+UNFIXED_ONLY_SCORE = 8.0
+
+
+def graduated_score(highest: float, item_count: int) -> float:
+    """Place a score between `highest` (one item) and `highest - 2`, never reached (ADR 0015)."""
+    if item_count == 0:
+        return 10.0
+    return highest - 2 * (item_count - 1) / (item_count + 3)
+
+
+def severity_score(severities: Collection[FindingSeverity], item_count: int) -> float:
+    """Graduated score of `item_count` items to fix, whose worst severity sets the range."""
+    highest = min((HIGHEST_SCORE_BY_SEVERITY[s] for s in severities), default=10.0)
+    return graduated_score(highest, item_count)
 
 
 def worst_of(

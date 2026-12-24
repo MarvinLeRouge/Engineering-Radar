@@ -287,3 +287,16 @@ def test_false_positive_no_longer_weighs_on_the_score(db_session):
     )
 
     assert score.value == 8.0
+
+
+def test_one_secret_in_two_commits_counts_once(db_session):
+    audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session)
+    hits = [
+        {"rule": "aws-key", "file": "a.py", "line": 1, "match": "key", "commit": commit}
+        for commit in ("c1", "c2")
+    ]
+    tool_result = _make_tool_result(db_session, audit, {"findings": hits})
+
+    score = normalize_secrets_in_history(db_session, scoring_run, criterion, [tool_result])
+
+    assert score.value == 2.0

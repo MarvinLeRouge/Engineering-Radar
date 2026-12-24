@@ -187,6 +187,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(scoring)* Show scores out of 100 (FEAT-064)
 - *(badge)* Ask shields.io to cache the badge 10 minutes (FEAT-065)
 - *(radar-core)* Keep human verdicts across methodology versions
+- *(radar-audit)* Grade severity scores by number of findings
 
 ### 🐛 Bug Fixes
 

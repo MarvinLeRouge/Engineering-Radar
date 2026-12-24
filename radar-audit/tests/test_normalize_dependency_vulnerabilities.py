@@ -263,3 +263,16 @@ def test_false_positive_no_longer_weighs_on_the_score(db_session):
     )
 
     assert score.value == 10.0
+
+
+def test_vulnerability_without_a_fix_is_marked_and_not_advised_to_upgrade(db_session):
+    audit, scoring_run, criterion = _make_scoring_run_and_criterion(db_session)
+    vulnerability = {"id": "CVE-1", "package": "a", "severity": "HIGH", "fix_available": False}
+    raw_output = {"manifest_found": True, "vulnerabilities": [vulnerability]}
+    tool_result = _make_tool_result(db_session, audit, "pip-audit", raw_output)
+
+    score = normalize_dependency_vulnerabilities(db_session, scoring_run, criterion, [tool_result])
+
+    assert score.value == 8.0
+    assert db_session.exec(select(Finding)).one().fix_available is False
+    assert "No fixed version yet" in db_session.exec(select(Recommendation)).one().text

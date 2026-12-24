@@ -128,7 +128,7 @@ def test_worst_severity_wins_across_results(db_session):
 
     score = normalize_sast_findings(db_session, scoring_run, criterion, [tool_result])
 
-    assert score.value == 4.0
+    assert score.value == 3.6  # HIGH range, two findings
 
 
 def test_returns_none_when_no_relevant_tool_results(db_session):
@@ -252,7 +252,7 @@ def test_false_positive_no_longer_weighs_on_the_score(db_session):
         db_session, normalize_sast_findings, lambda f: f.severity == "HIGH"
     )
 
-    assert score.value == 6.0
+    assert score.value == 8.0
 
 
 def _express_rule_result(path):
