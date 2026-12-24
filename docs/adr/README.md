@@ -20,3 +20,4 @@ not reader-facing prose.
 | [0012](0012-registry-network-access-dependency-freshness.md) | External network access for dependency freshness checks | 2026-08-26 |
 | [0013](0013-phase4-implementation-stack.md) | Phase 4 implementation-level stack choices | 2026-08-27 |
 | [0014](0014-radar-online-public-reports.md) | radar-online: public, sanitized reports and badges | 2026-11-07 |
+| [0015](0015-scoring-rules-v1-1.md) | Scoring rules v1.1: one piece of evidence, one score | 2026-12-24 |

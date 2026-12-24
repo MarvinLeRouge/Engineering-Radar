@@ -1,0 +1,94 @@
+# 0015. Scoring rules v1.1: one piece of evidence, one score
+
+**Status:** Accepted
+**Date:** 2026-12-24
+**Deciders:** Jean Ceugniet
+**Sources:** design discussion of 2026-12-24, latest scoring run of the 10 portfolio repositories, [Quality Framework](../quality-framework.md)
+
+## Context
+
+Reviewing the implemented criteria before adding new ones showed two defects in
+the way existing scores are computed:
+
+- **The same evidence is counted twice.** The framework calls these pairs "not
+  double-weighted", but nothing in the code enforces it: both criteria carry
+  their full weight. 1.2 and 8.2 give the same score on all 10 repositories;
+  2.3 and 5.1 report the same 37 findings; 4.5 and 7.3 both score the same
+  hadolint output.
+- **Only the worst severity counts.** In 4.1, 4.3, 4.4 and 4.5, one HIGH
+  finding and sixteen HIGH findings give the same score, so fixing fifteen of
+  them changes nothing. LOW and MEDIUM share the same band.
+
+## Decision
+
+### Graduated severity score (4.1, 4.3, 4.4, 4.5)
+
+The worst severity sets a range; the number of items to fix places the score in it.
+
+| Worst severity | Highest score | Lower bound (never reached) |
+|---|---|---|
+| LOW | 8 | 6 |
+| MEDIUM | 6 | 4 |
+| HIGH | 4 | 2 |
+| CRITICAL | 2 | 0 |
+
+- `n = 0`: the score is 10. The formula does not apply (it would give 10.67).
+- `n >= 1`: `score = highest - 2 * (n - 1) / (n + 3)`. One item gives the highest
+  score, five items the middle of the range.
+
+`n` counts every severity and leaves out false positives. Its unit is what has to be fixed:
+
+| Criterion | Unit of `n` |
+|---|---|
+| 4.1 Dependency vulnerabilities | vulnerable package, per sub-project |
+| 4.3 SAST findings | each occurrence |
+| 4.4 Container image vulnerabilities | package with an available fix, per image |
+| 4.5 Dockerfile hardening | each hadolint finding |
+
+In 4.4, vulnerabilities without an upstream fix stay out of `n` and of the worst
+severity; when only those remain, the score is 8 whatever their number, as before.
+A criterion with no usable evidence (no Dockerfile, failed tool) stays unscored:
+it is never read as `n = 0`.
+
+### One piece of evidence, one score
+
+- **8.2 refers to 1.2, and 7.3 refers to 4.5.** The referring criterion stays
+  visible in the report, with no weight, score or finding of its own.
+- **5.1 stops repeating 2.3.** It only counts functions that are both complex and
+  in a file that changes often (git churn). 2.3 answers "is there code that is too
+  complex?", 5.1 answers "where to start?". The churn threshold and period are set
+  in FEAT-063 from portfolio data.
+- **The rule applies to future criteria** that share their evidence: 12.1 (with
+  4.2), 14.2 (with 7.2, for the shared part) and 15.2 (with 5.2).
+
+### Version
+
+These changes form **Quality Framework v1.1**, a MINOR version: same scale, same
+taxonomy, adjusted thresholds (`system-design.md` section 9). Scores computed with
+the former rules keep the v1.0 label.
+
+A new version creates new criterion rows, and a finding's fingerprint includes its
+criterion id, so human verdicts would be lost. Carrying them across versions
+(FEAT-066) therefore comes before any rule change. Category weights are reviewed
+separately (DOCS-023); that review decides its own version bump.
+
+## Consequences
+
+- Scores move although no repository changed. A step between v1.0 and v1.1 on a
+  trend is a change of rules, not a change of quality.
+- Each fixed item raises 4.3 and 4.5. In 4.1 and 4.4, a package counts until its
+  last fixable vulnerability is gone.
+- Dismissing a hadolint finding as a false positive now has its full effect: 7.3
+  used to keep counting it.
+- File-level churn is an approximation: a stable function in a file that changes
+  often is still flagged by 5.1.
+- Several packages often come from one base image, so `n` in 4.4 can overstate the work.
+
+## Alternatives considered
+
+- **Keep both criteria of a pair at half weight each**: the defect would still
+  lower two categories.
+- **Score on the number of findings alone**: many LOW findings could then score
+  below a single HIGH one.
+- **Count every CVE in 4.1 and 4.4**: 160 findings on Engineering-Radar's images
+  come down to 3 package updates, so the count would not reflect the work.
