@@ -476,6 +476,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(roadmap)* Close FEAT-056 as won't do (DOCS-020)
 - *(roadmap)* Close the Dependabot cooldown rollout (CHORE-021)
 - *(roadmap)* Plan scoring rules v1.1 and new criteria
+- *(adr)* Record portfolio scores under framework v1.1
 
 ### 🎨 Styling
 
