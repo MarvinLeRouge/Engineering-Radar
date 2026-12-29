@@ -106,7 +106,7 @@ categories:
     weight: 6.15
     criteria:
       - name: "Complexity hotspots"
-        description: "Shares evidence with cyclomatic complexity (2.3), distinct framing: flags outlier files rather than the repo-wide average"
+        description: "Where to start refactoring: functions with a complexity above 10 whose file changed in at least 5 commits over the last 180 days (git churn)"
         weight: 33.33
         scoring_model: FIXED_SCALE
       - name: "Dead code / unused exports"

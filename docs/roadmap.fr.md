@@ -209,7 +209,7 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] REFACTOR-004 - Ramener à 10 ou moins les 2 fonctions de radar-dashboard au-delà d'une complexité cyclomatique de 10 (plugin d'étiquette du dernier point, libellé d'infobulle de l'historique de risque), sans changement de comportement
 - [x] REFACTOR-005 - Ramener à 10 ou moins le handler de demande d'inscription de radar-online (complexité cyclomatique 17), sans changement de comportement : limite par IP, nettoyage des informations et libération du slug extraits
 - [x] CHORE-020 - Dependabot attend 7 jours avant de proposer une version tout juste publiée (`cooldown` sur les entrées uv, npm, docker et github-actions), contre les versions malveillantes ou instables reprises le jour même ; les mises à jour de sécurité ne sont pas retardées
-- [ ] FEAT-063 - Les complexity hotspots (5.1) croisent complexité et churn git (fonctions à la fois complexes et souvent modifiées), pour que le 5.1 ne compte plus les mêmes fonctions que le 2.3 ; règle 5.1 du cadre de qualité mise à jour
+- [x] FEAT-063 - Les complexity hotspots (5.1) croisent complexité et churn git (fonctions à la fois complexes et souvent modifiées), pour que le 5.1 ne compte plus les mêmes fonctions que le 2.3 ; règle 5.1 du cadre de qualité mise à jour
 - [x] FEAT-064 - Afficher les notes sur 100 partout où une personne les lit : `89/100` dans les badges public et local, `89` dans les jauges des rapports privé et public (global, catégories et critères, paliers 0/20/.../100), historique sur un axe 0-100. Les notes restent stockées, servies et publiées sur 10 (pas de migration, contrat de publication inchangé, tranches de couleur inchangées) ; conversion à l'affichage uniquement, via un message de badge commun et un formateur unique côté dashboard. Le pourcentage a été écarté : il se lit comme une proportion, à la façon de la couverture de tests
 - [x] DOCS-019 - Ajout de FEAT-064 (notes affichées sur 100) à la roadmap
 - [x] DOCS-020 - Fermeture de FEAT-056 (abandonné)
@@ -244,7 +244,7 @@ Corriger d'abord les notes existantes, puis ajouter les critères manquants. Rai
 - [x] FEAT-067 - Créer le Quality Framework v1.1 avec sa première règle : note graduée par sévérité sur 2.3, 4.1, 4.2, 4.3, 4.4 et 4.5 : le pire élément fixe la fourchette, le nombre d'éléments à corriger y place la note
 - [x] FEAT-068 - 7.3 renvoie à 4.5 et 8.2 renvoie à 1.2 : affichés dans le rapport, sans poids ni findings
 - FEAT-063 (Section 10) - 5.1 croise la complexité avec le churn git
-- [ ] CHORE-024 - Renoter le portfolio en v1.1 une fois les règles ci-dessus mergées, et consigner les notes avant/après
+- [ ] CHORE-024 - Réauditer et renoter le portfolio en v1.1 une fois les règles ci-dessus mergées, et consigner les notes avant/après
 
 **2. Compléter la sécurité**
 

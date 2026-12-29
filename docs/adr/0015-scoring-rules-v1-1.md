@@ -61,8 +61,10 @@ it is never read as `n = 0`.
   visible in the report, with no weight, score or finding of its own.
 - **5.1 stops repeating 2.3.** It only counts functions that are both complex and
   in a file that changes often (git churn). 2.3 answers "is there code that is too
-  complex?", 5.1 answers "where to start?". The churn threshold and period are set
-  in FEAT-063 from portfolio data.
+  complex?", 5.1 answers "where to start?". "Often" means at least
+  5 commits in the 180 days before the audited commit, merges excluded (set in
+  FEAT-063 from portfolio data: 90 days miss Triton's main hotspot, 365 days reach
+  the first version of most projects, and 4 or 6 commits give the same scores as 5).
 - **The rule applies to future criteria** that share their evidence: 12.1 (with
   4.2), 14.2 (with 7.2, for the shared part) and 15.2 (with 5.2).
 
@@ -89,7 +91,8 @@ separately (DOCS-023); that review decides its own version bump.
 - Dismissing a hadolint finding as a false positive now has its full effect: 7.3
   used to keep counting it.
 - File-level churn is an approximation: a stable function in a file that changes
-  often is still flagged by 5.1.
+  often is still flagged by 5.1, and a renamed file starts again from zero.
+- The churn threshold is fixed, so it weighs more on very active repositories.
 - `composer audit` does not say whether a fix exists: the runner reports every PHP
   advisory as fixable, so the 4.1 exemption never applies to PHP.
 - Several packages often come from one base image, so `n` in 4.4 can overstate the work.
@@ -100,6 +103,8 @@ separately (DOCS-023); that review decides its own version bump.
   lower two categories.
 - **Apply the formula to every criterion**: the others already score a count, a
   proportion or a presence, so the number of items has its effect.
+- **Relative churn threshold (the 20% most changed files) for 5.1**: a quiet
+  repository always has some, so files with one or two commits would be flagged.
 - **Score on the number of findings alone**: many LOW findings could then score
   below a single HIGH one.
 - **Count every CVE in 4.1 and 4.4**: 160 findings on Engineering-Radar's images

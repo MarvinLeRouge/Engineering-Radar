@@ -25,7 +25,7 @@ def test_dry_run_prints_plan_and_writes_nothing_to_disk(tmp_path):
     assert result.exit_code == 0
     assert "sample-repo" in result.stdout
     # repo fixture has no manifest -> stack="unknown" -> only the repo-scoped,
-    # stack-independent runners (DesignDocRunner, PreCommitGateRunner, JscpdRunner,
+    # stack-independent runners (DesignDocRunner, GitChurnRunner, PreCommitGateRunner, JscpdRunner,
     # IntegrationTestRunner, CiWorkflowRunner) are planned; the subproject-scoped
     # runners skip an "unknown" stack.
     assert "design-doc-presence" in result.stdout
@@ -106,12 +106,13 @@ def test_real_run_persists_audit_and_tool_results(tmp_path, monkeypatch):
         assert len(audits) == 1
         results = session.exec(select(ToolResult)).all()
         # repo fixture has no manifest -> stack="unknown" -> only the repo-scoped,
-        # stack-independent runners (DesignDocRunner, PreCommitGateRunner, JscpdRunner,
-        # IntegrationTestRunner, CiWorkflowRunner, GitleaksRunner, SemgrepRunner,
+        # stack-independent runners (DesignDocRunner, GitChurnRunner, PreCommitGateRunner,
+        # JscpdRunner, IntegrationTestRunner, CiWorkflowRunner, GitleaksRunner, SemgrepRunner,
         # TrivyImageRunner, HadolintRunner, ActionlintRunner) run; every subproject-scoped
         # runner (PipAuditRunner, PnpmAuditRunner, ComposerAuditRunner) skips an "unknown" stack.
         assert {r.tool_name for r in results} == {
             "design-doc-presence",
+            "git-churn",
             "pre-commit-gate",
             "jscpd",
             "integration-test-heuristic",
