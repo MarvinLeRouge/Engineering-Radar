@@ -245,6 +245,7 @@ Corriger d'abord les notes existantes, puis ajouter les critères manquants. Rai
 - [x] FEAT-068 - 7.3 renvoie à 4.5 et 8.2 renvoie à 1.2 : affichés dans le rapport, sans poids ni findings
 - FEAT-063 (Section 10) - 5.1 croise la complexité avec le churn git
 - [x] CHORE-024 - Réauditer et renoter le portfolio en v1.1 une fois les règles ci-dessus mergées, et consigner les notes avant/après
+- [x] REFACTOR-006 - Ramener à 10 ou moins les 2 normalizers de radar-audit dont la complexité cyclomatique dépasse 10 (vulnérabilités des dépendances, complexity hotspots), comportement inchangé
 
 **2. Compléter la sécurité**
 
