@@ -229,6 +229,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] CI-007 - Path-filtered CI jobs: on a pull request each job runs only when its part changed (radar-core, the lockfile and the workflow rerun every Python part), so a radar-api or dashboard change no longer waits for the radar-audit suite; pushes to main still run everything
 - [x] DOCS-015 - Refresh stale docs: Node 26 in CONTRIBUTING, Python inventory note in the system design
 - [x] CHORE-017 - Standard pull request template and PR title rule in CONTRIBUTING
+- [x] DOCS-024 - Align the README introduction with the other portfolio projects (language menu, title, tagline, stack and quality badges, Concept)
 
 ## Section 11 - Scoring rules v1.1 and new criteria
 

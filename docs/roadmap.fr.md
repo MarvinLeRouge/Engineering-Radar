@@ -230,6 +230,7 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] CI-007 - Jobs de CI filtrés par chemin : sur une pull request, chaque job ne tourne que si sa partie a changé (radar-core, le lockfile et le workflow relancent toutes les parties Python), donc un changement dans radar-api ou le dashboard n'attend plus la suite radar-audit ; un push sur main lance toujours tout
 - [x] DOCS-015 - Rafraîchir la doc périmée : Node 26 dans le CONTRIBUTING, note sur l'inventaire Python dans le system design
 - [x] CHORE-017 - Modèle de pull request standard et règle de titre de PR dans CONTRIBUTING
+- [x] DOCS-024 - Aligner l'introduction du README sur les autres projets du portfolio (menu de langue, titre, accroche, badges de stack et de qualité, Concept)
 
 ## Section 11 - Règles de notation v1.1 et nouveaux critères
 
