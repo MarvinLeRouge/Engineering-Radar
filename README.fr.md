@@ -2,9 +2,20 @@
 
 ---
 
-# Engineering Radar
+# 📊 Engineering Radar
 
 > *Suivi de la qualité et amélioration continue, fondés sur des preuves, pour un portfolio de dépôts : plus de 20 outils d'analyse reconnus, un référentiel de scoring versionné, des findings priorisés et des ré-audits qui prouvent les progrès réels.*
+
+![Python](https://img.shields.io/badge/Python-3.14+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Vue.js](https://img.shields.io/badge/Vue.js-3-4FC08D?logo=vuedotjs&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
+[![CI](https://github.com/MarvinLeRouge/Engineering-Radar/actions/workflows/ci.yml/badge.svg)](https://github.com/MarvinLeRouge/Engineering-Radar/actions)
+[![Quality](https://img.shields.io/endpoint?url=https%3A%2F%2Fradar.marvinlerouge.dev%2Fapi%2Fusers%2Fmarvinlerouge%2Frepositories%2Fengineering-radar%2Fbadge)](https://radar.marvinlerouge.dev/u/marvinlerouge/engineering-radar)
+[![License](https://img.shields.io/github/license/MarvinLeRouge/Engineering-Radar?cacheSeconds=3600)](LICENSE)
+
+## Concept
 
 **Engineering Radar** est une plateforme locale de pilotage de la qualité d'ingénierie conçue pour évaluer, comparer, prioriser et améliorer continuellement un ensemble de projets logiciels.
 
