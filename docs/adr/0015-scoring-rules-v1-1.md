@@ -97,6 +97,29 @@ separately (DOCS-023); that review decides its own version bump.
   advisory as fixable, so the 4.1 exemption never applies to PHP.
 - Several packages often come from one base image, so `n` in 4.4 can overstate the work.
 
+## Results on the portfolio (2026-12-29)
+
+The ten repositories were audited and scored again once every rule was in place
+(CHORE-024). Scores are out of 100. The middle column applies v1.1 to the previous
+audit, with the churn measured on 2026-12-29: it isolates the effect of the rules
+from what changed in the repositories and in their analysis since that audit.
+
+| Repository | v1.0, previous audit | v1.1, previous audit | v1.1, new audit |
+|---|---|---|---|
+| CC-Beacon | 71.7 | 73.8 | 77.3 |
+| Engineering-Radar | 94.2 | 93.4 | 92.2 |
+| GeoChallenge-Tracker | 92.7 | 92.5 | 92.7 |
+| HexaRot | 89.7 | 91.2 | 91.2 |
+| HiveMind | 73.9 | 72.3 | 72.3 |
+| JobFlow | 73.8 | 72.7 | 73.3 |
+| Stamped | 70.3 | 70.6 | 71.8 |
+| Summit-Stats | 77.5 | 75.6 | 76.5 |
+| Trello-Board-Init | 43.7 | 49.6 | 50.2 |
+| Triton | 74.0 | 71.5 | 72.3 |
+
+Engineering-Radar loses 1.2 points between the last two columns: two of its own
+functions went above a complexity of 10.
+
 ## Alternatives considered
 
 - **Keep both criteria of a pair at half weight each**: the defect would still
