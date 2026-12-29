@@ -244,6 +244,7 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 - [x] FEAT-068 - 7.3 refers to 4.5 and 8.2 refers to 1.2: shown in the report, without weight or findings
 - FEAT-063 (Section 10) - 5.1 crosses complexity with git churn
 - [x] CHORE-024 - Re-audit and re-score the portfolio under v1.1 once the rules above are merged, and record the before/after scores
+- [x] REFACTOR-006 - Bring the 2 radar-audit normalizers above cyclomatic complexity 10 (dependency vulnerabilities, complexity hotspots) down to 10 or less, behavior unchanged
 
 **2. Complete Security**
 

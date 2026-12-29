@@ -50,12 +50,7 @@ def normalize_cyclomatic_complexity(
     tool_results: list[ToolResult],
 ) -> Score | None:
     """Score cyclomatic complexity by the worst function and the number of functions above 10."""
-    relevant = [
-        r
-        for r in tool_results
-        if r.exit_code in _USABLE_EXIT_CODES_BY_TOOL.get(r.tool_name, set())
-        and _has_usable_payload(r)
-    ]
+    relevant = usable_complexity_results(tool_results)
     if not relevant:
         return None
 
@@ -127,6 +122,16 @@ def _confidence_for_tool(tool_name: str) -> Confidence:
     # radon is validated (spec §9); the JS/PHP candidates stay MEDIUM until
     # smoke-tested against a real repo (Task 17).
     return Confidence.HIGH if tool_name == "radon-cc" else Confidence.MEDIUM
+
+
+def usable_complexity_results(tool_results: list[ToolResult]) -> list[ToolResult]:
+    """Keep the complexity tool results that hold real data (shared by criteria 2.3 and 5.1)."""
+    return [
+        r
+        for r in tool_results
+        if r.exit_code in _USABLE_EXIT_CODES_BY_TOOL.get(r.tool_name, set())
+        and _has_usable_payload(r)
+    ]
 
 
 def _has_usable_payload(tool_result: ToolResult) -> bool:

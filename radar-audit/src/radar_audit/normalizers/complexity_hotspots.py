@@ -14,7 +14,10 @@ from radar_core.models.methodology import Criterion
 from radar_core.models.scoring import Score, ScoringRun
 from sqlmodel import Session
 
-from radar_audit.normalizers.cyclomatic_complexity import _extract_blocks, _has_usable_payload
+from radar_audit.normalizers.cyclomatic_complexity import (
+    _extract_blocks,
+    usable_complexity_results,
+)
 from radar_audit.normalizers.shared import (
     add_finding_with_recommendation,
     band_value,
@@ -23,11 +26,6 @@ from radar_audit.normalizers.shared import (
     worst_of,
 )
 
-_USABLE_EXIT_CODES_BY_TOOL = {
-    "radon-cc": {0},
-    "eslint-complexity": {0, 1},
-    "phpmd-codesize": {0, 2},
-}
 _OUTLIER_COMPLEXITY_THRESHOLD = 10
 # Set from portfolio data (ADR 0015): about one commit a month over the churn window.
 _MIN_COMMITS = 5
@@ -49,12 +47,7 @@ def normalize_complexity_hotspots(
 
     Without a usable git history the criterion stays unscored: 10 would be misleading.
     """
-    relevant = [
-        r
-        for r in tool_results
-        if r.exit_code in _USABLE_EXIT_CODES_BY_TOOL.get(r.tool_name, set())
-        and _has_usable_payload(r)
-    ]
+    relevant = usable_complexity_results(tool_results)
     churn = next((r for r in tool_results if r.tool_name == "git-churn" and r.exit_code == 0), None)
     if not relevant or churn is None:
         return None

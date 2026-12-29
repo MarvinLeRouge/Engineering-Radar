@@ -358,6 +358,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Bring radar-audit functions under complexity 10 (REFACTOR-003)
 - *(dashboard)* Reduce chart function complexity (REFACTOR-004)
 - *(online)* Reduce registration handler complexity (REFACTOR-005)
+- *(radar-audit)* Bring two normalizers under complexity 10
 
 ### 📚 Documentation
 
