@@ -208,7 +208,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] REFACTOR-004 - Bring the 2 radar-dashboard functions above cyclomatic complexity 10 (last-point value label plugin, risk history tooltip label) down to 10 or less, behavior unchanged
 - [x] REFACTOR-005 - Bring radar-online's registration request handler (cyclomatic complexity 17) down to 10 or less, behavior unchanged: IP limit, details cleaning and slug release extracted
 - [x] CHORE-020 - Dependabot waits 7 days before proposing a newly published version (`cooldown` on the uv, npm, docker and github-actions entries), against malicious or unstable releases pulled in on day one; security updates are not delayed
-- [ ] FEAT-063 - Complexity hotspots (5.1) cross complexity with git churn (functions both complex and often changed), so 5.1 stops counting the same functions as 2.3; quality framework rule 5.1 updated
+- [x] FEAT-063 - Complexity hotspots (5.1) cross complexity with git churn (functions both complex and often changed), so 5.1 stops counting the same functions as 2.3; quality framework rule 5.1 updated
 - [x] FEAT-064 - Show scores out of 100 everywhere a person reads them: `89/100` in the public and local badges, `89` in the gauges of the private and public reports (global, categories and criteria, anchors 0/20/.../100), score history on a 0-100 axis. Scores stay stored, served and published on 0 to 10 (no migration, publication contract unchanged, color bands unchanged); conversion at display only, through one shared badge message and one dashboard formatter. A percentage was set aside: it reads as a proportion, like test coverage
 - [x] DOCS-019 - Add FEAT-064 (scores shown out of 100) to the roadmap
 - [x] DOCS-020 - Close FEAT-056 as won't do
@@ -243,7 +243,7 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 - [x] FEAT-067 - Create Quality Framework v1.1 with its first rule: graduated severity score on 2.3, 4.1, 4.2, 4.3, 4.4 and 4.5: the worst item sets the range, the number of items to fix places the score in it
 - [x] FEAT-068 - 7.3 refers to 4.5 and 8.2 refers to 1.2: shown in the report, without weight or findings
 - FEAT-063 (Section 10) - 5.1 crosses complexity with git churn
-- [ ] CHORE-024 - Re-score the portfolio under v1.1 once the rules above are merged, and record the before/after scores
+- [ ] CHORE-024 - Re-audit and re-score the portfolio under v1.1 once the rules above are merged, and record the before/after scores
 
 **2. Complete Security**
 

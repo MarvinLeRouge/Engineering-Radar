@@ -34,6 +34,7 @@ from radar_audit.runners.design_doc_runner import DesignDocRunner
 from radar_audit.runners.docvet_runner import DocvetRunner
 from radar_audit.runners.eslint_complexity_runner import EslintComplexityRunner
 from radar_audit.runners.eslint_lint_runner import EslintLintRunner
+from radar_audit.runners.git_churn_runner import GitChurnRunner
 from radar_audit.runners.gitleaks_runner import GitleaksRunner
 from radar_audit.runners.hadolint_runner import HadolintRunner
 from radar_audit.runners.integration_test_runner import IntegrationTestRunner
@@ -86,6 +87,7 @@ DEFAULT_RUNNERS: list[ToolRunner] = [
     RadonComplexityRunner(),
     EslintComplexityRunner(),
     PhpmdComplexityRunner(),
+    GitChurnRunner(),
     VultureRunner(),
     PreCommitGateRunner(),
     JscpdRunner(),
