@@ -10,18 +10,77 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Vue.js](https://img.shields.io/badge/Vue.js-3-4FC08D?logo=vuedotjs&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
-[![CI](https://github.com/MarvinLeRouge/Engineering-Radar/actions/workflows/ci.yml/badge.svg)](https://github.com/MarvinLeRouge/Engineering-Radar/actions)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+[![CI](https://github.com/MarvinLeRouge/Engineering-Radar/actions/workflows/ci.yml/badge.svg)](https://github.com/MarvinLeRouge/Engineering-Radar/actions/workflows/ci.yml)
 [![Quality](https://img.shields.io/endpoint?url=https%3A%2F%2Fradar.marvinlerouge.dev%2Fapi%2Fusers%2Fmarvinlerouge%2Frepositories%2Fengineering-radar%2Fbadge)](https://radar.marvinlerouge.dev/u/marvinlerouge/engineering-radar)
 [![License](https://img.shields.io/github/license/MarvinLeRouge/Engineering-Radar?cacheSeconds=3600)](LICENSE)
 
-## Concept
+## 💡 Concept
 
 **Engineering Radar** est une plateforme locale de pilotage de la qualité d'ingénierie conçue pour évaluer, comparer, prioriser et améliorer continuellement un ensemble de projets logiciels.
 
 Le projet est conçu pour un développeur web fullstack travaillant sur plusieurs repositories et plusieurs stacks technologiques. Son objectif n'est pas de remplacer le jugement d'ingénierie par une note automatique, mais de combiner des analyses déterministes, une évaluation fondée sur des preuves, un référentiel de qualité versionné et une revue humaine au sein d'un système cohérent d'amélioration.
 
-## Vision du projet
+---
+
+## 🎯 Fonctionnalités
+
+### Disponibles
+
+- Analyse de plusieurs repositories
+- Référentiel de qualité et méthodologie de notation versionnés
+- Findings fondés sur des preuves
+- Intégration d'outils d'analyse statique et de sécurité
+- Évaluation de l'architecture, de la qualité du code, de la maintenabilité, des tests, de la sécurité, de la CI/CD, de la documentation et de l'observabilité
+- Backlog d'améliorations priorisé, alimenté automatiquement par les findings
+- Onglet de roadmap vivante : statut des éléments, preuves de réalisation et export Markdown
+- Historique du score et du risque pondéré par repository
+- Dashboard local
+- Verdicts humains sur les findings (faux positif, won't fix), avec une courte note, conservés d'un ré-audit à l'autre
+- Auto-évaluation de Engineering Radar
+- radar-online : rapports publics expurgés (score global et scores par catégorie uniquement), tendances et badge sur `radar.marvinlerouge.dev`, voir l'[ADR 0014](docs/adr/0014-radar-online-public-reports.md)
+
+### Prévues
+
+- Catégorie Performance (catégorie 6, différée : elle nécessite que le dépôt audité soit lancé)
+- Catégories 10 à 15 : qualité API / UX / produit, gestion des dépendances, gestion de la configuration, qualité des données, developer experience, dette technique
+- Analyse transversale des projets
+- Tendances et snapshots historiques à l'échelle du portfolio
+- Détection des findings résolus, nouveaux et en régression entre deux audits
+- Comptes radar-online en libre-service : pages publiques d'inscription, récupération de clé API, dépublication et suppression de compte
+
+---
+
+## 🧱 Stack technique
+
+| Couche | Technologie |
+|---|---|
+| Modèle de données | SQLite, SQLModel, Alembic |
+| Moteur d'audit | Python 3.14, Typer, outils d'analyse externes lancés par `uvx`, `npx` et Docker (voir [Toolchain](docs/toolchain.fr.md)) |
+| API | FastAPI, Uvicorn |
+| Dashboard | Vue.js 3, TypeScript, Vite, Pinia, Chart.js |
+| Observabilité | structlog, Sentry (optionnel) |
+| Tests | pytest, Vitest, Playwright |
+| Qualité du code | Ruff, mypy, ESLint, Oxlint, Prettier, pre-commit, gitleaks |
+| Infrastructure | workspace uv, Docker Compose, Traefik, GitHub Actions |
+
+---
+
+## 🏗️ Architecture
+
+| Composant | Rôle |
+|---|---|
+| `radar-core` | Modèle de données partagé et migrations, utilisés par tous les autres packages Python |
+| `radar-audit` | CLI : lance les outils d'analyse sur un dépôt, puis transforme leurs résultats bruts en scores, findings et éléments de roadmap |
+| `radar-api` | API qui fournit les résultats au dashboard et enregistre les verdicts humains |
+| `radar-dashboard` | Dashboard web : rapport, roadmap et tendances de chaque dépôt |
+| `radar-online` | Service hébergé qui publie les rapports expurgés, avec sa propre base |
+
+Voir [docs/architecture.fr.md](docs/architecture.fr.md) pour la structure du projet et le détail de chaque composant.
+
+---
+
+## 🔭 Vision du projet
 
 La gestion de plusieurs applications pose un problème difficile à résoudre repository par repository : les projets individuels peuvent progresser alors que le portfolio reste globalement hétérogène.
 
@@ -56,7 +115,9 @@ Le système doit permettre de répondre notamment aux questions suivantes :
 - La roadmap représente-t-elle encore l'état réel du code ?
 - La qualité d'ingénierie progresse-t-elle réellement dans le temps ?
 
-## Principes fondamentaux
+---
+
+## 📐 Principes fondamentaux
 
 ### Les preuves avant la notation
 
@@ -86,32 +147,9 @@ Les repositories étant disponibles localement, le système doit privilégier l'
 
 Une amélioration n'est pas considérée comme terminée simplement parce que du code a été modifié. Le système doit pouvoir réévaluer les critères concernés et fournir des preuves que l'amélioration attendue a effectivement été obtenue.
 
-## Fonctionnalités
+---
 
-### Disponibles
-
-- Analyse de plusieurs repositories
-- Référentiel de qualité et méthodologie de notation versionnés
-- Findings fondés sur des preuves
-- Intégration d'outils d'analyse statique et de sécurité
-- Évaluation de l'architecture, de la qualité du code, de la maintenabilité, des tests, de la sécurité, de la CI/CD, de la documentation et de l'observabilité
-- Backlog d'améliorations priorisé, alimenté automatiquement par les findings
-- Onglet de roadmap vivante : statut des éléments, preuves de réalisation et export Markdown
-- Historique du score et du risque pondéré par repository
-- Dashboard local
-- Verdicts humains sur les findings (faux positif, won't fix), avec une courte note, conservés d'un ré-audit à l'autre
-- Auto-évaluation de Engineering Radar
-
-### Prévues
-
-- Catégorie Performance (catégorie 6, différée : elle nécessite que le dépôt audité soit lancé)
-- Catégories 10 à 15 : qualité API / UX / produit, gestion des dépendances, gestion de la configuration, qualité des données, developer experience, dette technique
-- Analyse transversale des projets
-- Tendances et snapshots historiques à l'échelle du portfolio
-- Détection des findings résolus, nouveaux et en régression entre deux audits
-- radar-online : rapports publics expurgés (score global et scores par catégorie uniquement), tendances et badge sur `radar.marvinlerouge.dev`, voir l'[ADR 0014](docs/adr/0014-radar-online-public-reports.md)
-
-## Environnement cible
+## 🖥️ Environnement cible
 
 Le système est initialement destiné à un développeur fullstack travaillant principalement avec des technologies telles que :
 
@@ -125,7 +163,9 @@ Le système est initialement destiné à un développeur fullstack travaillant p
 
 L'architecture doit rester consciente des spécificités des technologies utilisées sans rendre le modèle de qualité dépendant d'une stack particulière.
 
-## Méthode de développement
+---
+
+## 🛠️ Méthode de développement
 
 Le projet sera développé par étapes explicites :
 
@@ -141,7 +181,40 @@ Le projet sera développé par étapes explicites :
 
 La méthodologie doit être établie avant le premier audit complet du portfolio.
 
-## État du projet
+---
+
+## 🚀 Démarrage
+
+**Prérequis** : [uv](https://docs.astral.sh/uv/) (il installe Python 3.14 si besoin), Node.js 26 ou plus récent avec npm, Docker (certains outils d'analyse tournent dans un conteneur). Auditer un projet PHP demande aussi PHP et Composer.
+
+Lister les dépôts à auditer dans `radar-audit/portfolio.yaml` (`repos_root` est leur dossier parent), puis :
+
+```bash
+git clone https://github.com/MarvinLeRouge/Engineering-Radar.git && cd Engineering-Radar
+uv sync
+npm ci --prefix radar-dashboard
+
+export RADAR_DATABASE_URL="sqlite:///./radar.db"
+uv run --package radar-core alembic -c radar-core/alembic.ini upgrade head   # crée la base
+
+uv run radar-audit run some-repo --dry-run   # affiche les outils prévus, sans rien lancer
+uv run radar-audit audit some-repo           # lance les outils, puis calcule les scores
+```
+
+Un audit lance aussi la suite de tests du dépôt audité, il peut donc durer plusieurs minutes.
+
+Pour consulter les résultats, démarrer l'API et le dashboard dans deux terminaux, avec `RADAR_DATABASE_URL` défini dans le premier :
+
+```bash
+uv run --package radar-api uvicorn radar_api.main:app --reload   # http://localhost:8000
+npm run dev --prefix radar-dashboard                             # http://localhost:5173
+```
+
+Enregistrer un verdict ou un statut depuis le dashboard demande aussi `RADAR_API_KEY`, à définir pour l'API et à saisir dans la page Settings du dashboard. Voir le [guide développeur](docs/guides/developer_guide.fr.md) pour les autres commandes, et [Opérations](docs/operations.fr.md) pour lancer les services avec Docker Compose.
+
+---
+
+## 🗺️ Feuille de route
 
 **Implémentation du système en cours** (Section 5 de la roadmap), avec une partie des Sections 7 (backlog et roadmap) et 8 (suivi continu) déjà livrée.
 
@@ -151,7 +224,9 @@ Il implémente 30 critères répartis dans ces catégories. Chaque scoring produ
 
 Prochaines étapes : l'audit complet du portfolio, des indicateurs de ROI pour la roadmap, et la détection des findings résolus, nouveaux et en régression d'un ré-audit à l'autre. Voir [`docs/roadmap.fr.md`](docs/roadmap.fr.md) pour l'état détaillé et à jour.
 
-## Documentation
+---
+
+## 📚 Documentation
 
 - [Architecture](docs/architecture.fr.md) : vue d'ensemble, puis détail par composant (`radar-core`, `radar-audit`)
 - [Quality Framework](docs/quality-framework.fr.md) : méthodologie versionnée (taxonomie, notation, modèle de confiance)
@@ -162,14 +237,17 @@ Prochaines étapes : l'audit complet du portfolio, des indicateurs de ROI pour l
 - [Contexte produit](docs/product-context.fr.md) : cadrage du problème et usage visé
 - [Opérations](docs/operations.fr.md) : lancer les services et l'audit, données, logs, suivi des erreurs
 - [Guide d'agrégation des logs](docs/guides/log-aggregation.fr.md) : installation optionnelle de Loki et Grafana pour les logs structurés
-- [Contribuer](docs/i18n/fr/CONTRIBUTING.fr.md) : workflow, conventions de branches et de commits, style de code
 - README des packages : [`radar-core`](radar-core/README.fr.md), [`radar-audit`](radar-audit/README.fr.md), [`radar-api`](radar-api/README.fr.md), [`radar-dashboard`](radar-dashboard/README.fr.md), [`radar-online`](radar-online/README.fr.md)
+- Langues : chaque guide existe en anglais et en français (`.fr.md`) ; les notes de conception et les ADR sont en anglais uniquement
 
-## Langues
+---
 
-- [English README](README.md)
-- [Documentation française](README.fr.md)
+## 🤝 Contribuer
 
-## Licence
+Voir [CONTRIBUTING.fr.md](docs/i18n/fr/CONTRIBUTING.fr.md) pour l'installation, les tests, les conventions de branches et de commits, et le déroulé des pull requests.
+
+---
+
+## 📋 Licence
 
 [MIT](LICENSE)

@@ -5,7 +5,8 @@
 # Operations
 
 Minimal operations reference. This is a local, single-user, offline-first
-system: there is no hosted deployment yet.
+system. Only radar-online is hosted, see
+[Deploying radar-online](#deploying-radar-online).
 
 ## Running the services
 

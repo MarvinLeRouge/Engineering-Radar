@@ -230,6 +230,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] DOCS-015 - Refresh stale docs: Node 26 in CONTRIBUTING, Python inventory note in the system design
 - [x] CHORE-017 - Standard pull request template and PR title rule in CONTRIBUTING
 - [x] DOCS-024 - Align the README introduction with the other portfolio projects (language menu, title, tagline, stack and quality badges, Concept)
+- [x] DOCS-025 - Align the README sections with the other portfolio projects (names, order, one pictogram per section), add Getting started, Tech stack and Architecture, correct the Node.js version and the radar-online status
 
 ## Section 11 - Scoring rules v1.1 and new criteria
 

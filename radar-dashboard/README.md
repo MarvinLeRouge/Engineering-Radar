@@ -30,7 +30,7 @@ human record verdicts, statuses and notes on findings and roadmap items.
 ## Stack
 
 Vue 3, Vite, Pinia, Vue Router, Chart.js (`vue-chartjs`), Sentry (`@sentry/vue`).
-Tests with Vitest and Playwright. Node `^22.18 || ^23 || >=24.12` (CI uses 24).
+Tests with Vitest and Playwright. Node 26 or later (CI uses 26).
 
 ## Development
 

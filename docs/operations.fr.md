@@ -5,7 +5,8 @@
 # Opérations
 
 Référence opérationnelle minimale. C'est un système local, mono-utilisateur,
-offline-first : il n'y a pas encore de déploiement hébergé.
+offline-first. Seul radar-online est hébergé, voir
+[Déployer radar-online](#déployer-radar-online).
 
 ## Lancer les services
 
