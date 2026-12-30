@@ -479,6 +479,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(roadmap)* Plan scoring rules v1.1 and new criteria
 - *(adr)* Record portfolio scores under framework v1.1
 - *(readme)* Align introduction with the portfolio
+- *(readme)* Align sections with the portfolio
 
 ### 🎨 Styling
 

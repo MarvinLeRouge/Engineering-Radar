@@ -16,7 +16,7 @@ architecture docs in [`docs/architecture/`](../architecture/).
 - Python 3.14 (pinned in `.python-version`, uv installs it if missing)
 - [`uv`](https://docs.astral.sh/uv/) (manages the workspace, dependencies, and virtual environment)
 - A database reachable via a `RADAR_DATABASE_URL` connection string (SQLite is enough for local development)
-- For the dashboard: Node.js `^22.18.0 || ^23.0.0 || >=24.12.0` (the `engines` field of `radar-dashboard/package.json`; CI uses 24) and npm, then `npm ci` in `radar-dashboard/` (the pre-commit dashboard hooks need it too)
+- For the dashboard: Node.js 26 or later (the `engines` field of `radar-dashboard/package.json`; CI uses 26) and npm, then `npm ci` in `radar-dashboard/` (the pre-commit dashboard hooks need it too)
 
 ## Workspace layout
 

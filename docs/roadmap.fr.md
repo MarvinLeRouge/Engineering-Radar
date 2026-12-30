@@ -231,6 +231,7 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] DOCS-015 - Rafraîchir la doc périmée : Node 26 dans le CONTRIBUTING, note sur l'inventaire Python dans le system design
 - [x] CHORE-017 - Modèle de pull request standard et règle de titre de PR dans CONTRIBUTING
 - [x] DOCS-024 - Aligner l'introduction du README sur les autres projets du portfolio (menu de langue, titre, accroche, badges de stack et de qualité, Concept)
+- [x] DOCS-025 - Aligner les sections du README sur les autres projets du portfolio (noms, ordre, un pictogramme par section), ajouter Démarrage, Stack technique et Architecture, corriger la version de Node.js et le statut de radar-online
 
 ## Section 11 - Règles de notation v1.1 et nouveaux critères
 

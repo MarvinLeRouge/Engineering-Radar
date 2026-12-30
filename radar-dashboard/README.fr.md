@@ -34,8 +34,8 @@ roadmap.
 ## Stack
 
 Vue 3, Vite, Pinia, Vue Router, Chart.js (`vue-chartjs`), Sentry (`@sentry/vue`).
-Tests avec Vitest et Playwright. Node `^22.18 || ^23 || >=24.12` (la CI
-utilise la 24).
+Tests avec Vitest et Playwright. Node 26 ou plus récent (la CI
+utilise la 26).
 
 ## Développement
 
