@@ -1,10 +1,10 @@
 from pathlib import Path
 
 import pytest
+from radar_audit.deployment import find_prod_compose
 from radar_audit.normalizers.shared import (
     CriterionNotFoundError,
     add_finding_with_recommendation,
-    find_prod_compose,
     get_criterion,
     get_or_create_scoring_run,
     get_repository_path,

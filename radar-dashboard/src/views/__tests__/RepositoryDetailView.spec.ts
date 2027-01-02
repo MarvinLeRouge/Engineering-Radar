@@ -85,6 +85,8 @@ describe('RepositoryDetailView', () => {
                 implemented: true,
                 value: 4,
                 na_reason: null,
+                measured_host: null,
+                measured_at: null,
                 findings_total: 1,
                 severity_counts: { HIGH: 1 },
                 dismissed_count: 0,
@@ -128,7 +130,7 @@ describe('RepositoryDetailView', () => {
     expect(wrapper.findComponent({ name: 'FindingCard' }).exists()).toBe(true)
   })
 
-  it('marks categories and criteria that are not implemented yet', async () => {
+  it('marks what is not implemented yet and where a live criterion was measured', async () => {
     const store = useRepositoriesStore()
     const criterion = (id: number, name: string, implemented: boolean) => ({
       id,
@@ -137,6 +139,8 @@ describe('RepositoryDetailView', () => {
       implemented,
       value: implemented ? 7 : null,
       na_reason: null,
+      measured_host: null,
+      measured_at: null,
       findings_total: 0,
       severity_counts: {},
       dismissed_count: 0,
@@ -163,7 +167,14 @@ describe('RepositoryDetailView', () => {
             implemented: true,
             value: 7,
             confidence: 'HIGH',
-            criteria: [criterion(1, 'Unit tests', true), criterion(2, 'Test quality', false)],
+            criteria: [
+              {
+                ...criterion(1, 'Unit tests', true),
+                measured_host: 'app.example.com',
+                measured_at: '2027-01-02T12:00:00Z',
+              },
+              criterion(2, 'Test quality', false),
+            ],
           },
           {
             id: 2,
@@ -192,6 +203,9 @@ describe('RepositoryDetailView', () => {
     expect(debt!.find('.category__heading [data-testid="not-implemented"]').text()).toBe(
       'Not implemented yet',
     )
+    const measurements = testing!.findAll('[data-testid="live-measurement"]')
+    expect(measurements).toHaveLength(1)
+    expect(measurements[0]!.text()).toMatch(/^Measured on app\.example\.com,\s+\S*2027/)
     const planned = debt!.find('[data-testid="planned-criteria"]')
     expect(planned.element.tagName).toBe('DETAILS')
     expect(planned.find('summary').text()).toBe('Planned criteria (2)')
@@ -364,6 +378,8 @@ describe('RepositoryDetailView', () => {
                   implemented: true,
                   value: 5,
                   na_reason: null,
+                  measured_host: null,
+                  measured_at: null,
                   findings_total: 0,
                   severity_counts: {},
                   dismissed_count: 0,
@@ -416,6 +432,8 @@ describe('RepositoryDetailView', () => {
               implemented: true,
               value: 4,
               na_reason: null,
+              measured_host: null,
+              measured_at: null,
               findings_total: 1,
               severity_counts: { HIGH: 1 },
               dismissed_count: 0,

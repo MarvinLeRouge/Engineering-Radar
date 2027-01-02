@@ -73,6 +73,14 @@
                   NOT_IMPLEMENTED
                 }}</span>
               </h3>
+              <p
+                v-if="criterion.measured_host && criterion.measured_at"
+                data-testid="live-measurement"
+                class="criterion__measurement"
+              >
+                Measured on {{ criterion.measured_host }},
+                {{ formatScoredAt(criterion.measured_at) }}
+              </p>
               <CriterionFindings
                 v-if="criterion.implemented !== false"
                 :criterion="criterion"
@@ -357,6 +365,13 @@ onMounted(() => {
 
 .criterion__name {
   flex: 1;
+}
+
+.criterion__measurement {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-meta);
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
 }
 
 .repository-detail-view__roadmap-export {

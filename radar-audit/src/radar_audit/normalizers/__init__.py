@@ -31,6 +31,7 @@ from radar_audit.normalizers.docstring_coverage import normalize_docstring_cover
 from radar_audit.normalizers.e2e_tests import normalize_e2e_tests
 from radar_audit.normalizers.error_tracking import normalize_error_tracking
 from radar_audit.normalizers.health_check import normalize_health_check
+from radar_audit.normalizers.http_security_headers import normalize_http_security_headers
 from radar_audit.normalizers.integration_tests import normalize_integration_tests
 from radar_audit.normalizers.lint_pass_rate import normalize_lint_pass_rate
 from radar_audit.normalizers.module_size import normalize_module_size
@@ -77,6 +78,7 @@ CRITERION_NORMALIZERS: dict[tuple[str, str], NormalizerFn] = {
     ("Security", "Container image vulnerabilities"): normalize_container_image_vulnerabilities,
     ("Security", "Dockerfile hardening"): normalize_dockerfile_hardening,
     ("Security", "AuthN/authZ hygiene"): normalize_authn_authz_hygiene,
+    ("Security", "HTTP security headers"): normalize_http_security_headers,
     ("DevOps / CI-CD", "CI presence & health"): normalize_ci_health,
     ("DevOps / CI-CD", "Container build hardening"): refers_to("4.5 Dockerfile hardening"),
     (

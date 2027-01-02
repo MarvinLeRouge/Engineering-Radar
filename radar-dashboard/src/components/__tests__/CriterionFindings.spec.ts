@@ -44,6 +44,8 @@ function makeCriterion(
     implemented: true,
     value: 5,
     na_reason: null,
+    measured_host: null,
+    measured_at: null,
     findings,
     findings_total: findings.length,
     severity_counts: severityCounts,

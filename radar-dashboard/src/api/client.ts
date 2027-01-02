@@ -38,6 +38,9 @@ export interface CriterionReport {
   implemented: boolean
   value: number | null
   na_reason: string | null
+  /** Set when the score comes from the deployed application, not from the audited commit. */
+  measured_host: string | null
+  measured_at: string | null
   /** First page only; `getCriterionFindings` serves the rest. */
   findings: FindingReport[]
   findings_total: number
