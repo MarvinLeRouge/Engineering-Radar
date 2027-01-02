@@ -260,8 +260,8 @@ Corriger d'abord les notes existantes, puis ajouter les critères manquants. Rai
 
 **3. Gains rapides**
 
-- [ ] DOCS-023 - Revoir les poids des catégories avant que les nouvelles ne diluent les autres (pour un dépôt noté partout, la sécurité passerait d'environ 18 % à 12 % de la note globale avec les catégories 11, 12, 13 et 15)
-- [ ] FEAT-071 - Catégorie 12 - Gestion de la configuration (12.1 renvoie à 4.2)
+- [x] DOCS-023 - Revoir les poids des catégories : Sécurité et Tests gardent le leur, les catégories de moins de trois critères pèsent moins à partir de la v1.2 (ADR 0017)
+- [ ] FEAT-071 - Catégorie 12 - Gestion de la configuration (12.1 renvoie à 4.2) - crée le Quality Framework v1.2 avec les poids de l'ADR 0017, puis le portfolio est réaudité
 - [ ] FEAT-072 - Catégorie 15 - Dette technique (15.2 renvoie à 5.2)
 
 **4. Données et dépendances**

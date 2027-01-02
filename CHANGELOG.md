@@ -486,6 +486,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(readme)* Align introduction with the portfolio
 - *(readme)* Align sections with the portfolio
 - *(adr)* Measure running-application checks on the deployed site
+- *(methodology)* Set category weights for v1.2
 
 ### 🎨 Styling
 

@@ -259,8 +259,8 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 
 **3. Quick wins**
 
-- [ ] DOCS-023 - Review category weights before new categories dilute the others (for a repository scored everywhere, Security would drop from about 18% to 12% of the global score with categories 11, 12, 13 and 15)
-- [ ] FEAT-071 - Category 12 - Configuration management (12.1 refers to 4.2)
+- [x] DOCS-023 - Review category weights: Security and Testing keep theirs, categories with fewer than three criteria weigh less from v1.2 (ADR 0017)
+- [ ] FEAT-071 - Category 12 - Configuration management (12.1 refers to 4.2) - creates Quality Framework v1.2 with the weights of ADR 0017, then the portfolio is audited again
 - [ ] FEAT-072 - Category 15 - Technical debt (15.2 refers to 5.2)
 
 **4. Data and dependencies**
