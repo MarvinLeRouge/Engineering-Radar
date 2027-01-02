@@ -2,9 +2,9 @@
 
 ---
 
-# Quality Framework v1.1
+# Quality Framework v1.2
 
-> Status: **v1.0 frozen, 2026-08-26; v1.1 scoring rules since 2026-12-24 (§6).** Reviewed point-by-point (taxonomy, scoring archetypes, weights, critical penalties, N/A/missing-data handling, per-category criteria, toolchain gaps) directly with the developer, the same review discipline applied to `open-decisions.md` for Phase 0. This is the reference methodology for Phase 3 (pilot calibration) and beyond, per the versioning rules in §6.
+> Status: **v1.0 frozen, 2026-08-26; v1.1 scoring rules since 2026-12-24, v1.2 category weights since 2027-01-02 (§6).** Reviewed point-by-point (taxonomy, scoring archetypes, weights, critical penalties, N/A/missing-data handling, per-category criteria, toolchain gaps) directly with the developer, the same review discipline applied to `open-decisions.md` for Phase 0. This is the reference methodology for Phase 3 (pilot calibration) and beyond, per the versioning rules in §6.
 >
 > Builds on `docs/system-design.md` (data model §5, confidence system §8, versioning strategy §9, carried forward unchanged, not repeated here) and `docs/toolchain.md` (validated + candidate tools, Phase 1/Phase 2). Supersedes `system-design.md`§6-7 as the authoritative taxonomy/scoring reference.
 
@@ -253,9 +253,9 @@ Deliberately scoped to a solo-developer profile, not an enterprise observability
 
 | # | Criterion | Archetype | Evidence / tool | Confidence | Notes |
 |---|---|---|---|---|---|
-| 12.1 | Secrets never hardcoded | - | Shares evidence with 4.2, Configuration-management framing ("is config externalized") vs. Security framing ("has a secret already leaked") | HIGH | Cross-ref, not double-weighted |
-| 12.2 | Environment separation | A | Heuristic: distinct `.env.example`/`.env.testing`/`.env.prod.example` or equivalent, real example observed on Summit-Stats during Phase 1 | MEDIUM | |
-| 12.3 | Config validation at startup | C | Heuristic: Pydantic Settings (Python) / Laravel config validation pattern present | MEDIUM | No dedicated tool validated, code-pattern heuristic |
+| 12.1 | Secrets never hardcoded | - | Refers to 4.2, which scores the same evidence | - | Shown as `N/A` with the reason: no weight, score or finding of its own |
+| 12.2 | Environment separation | A | Committed environment file templates. Repository with a production compose file: a local one (`.env.example`) and a production one (`app.env.example`, `secrets.env.example`, `.env.prod.example`) → 10, only one → 5, none → 0. Any other repository: one template → 10, none → 0 | MEDIUM | Test templates are ignored. `N/A` if no environment variable is read and there is no template |
+| 12.3 | Config validation at startup | C | Read in the source code: a schema (Pydantic Settings, zod, Joi, envalid) → 10, at least one required variable checked by hand → 5, no check → 0 | MEDIUM | Tests, seeding scripts, build configuration and the frontend are ignored. `N/A` if no environment variable is read. The best evidence of the repository wins, so a service without a schema can hide behind another one |
 
 ### 4.13 Data quality: narrowed scope (per D8/§1 flag)
 
@@ -322,4 +322,4 @@ Identifier: **Quality Framework v1.0**, frozen 2026-08-26, per the format and bu
 
 **Amendment 2027-01-02 (FEAT-070)**: 4.6b is now scored, on the deployed application and only when the audit allows it. It keeps the penalties of MDN HTTP Observatory instead of the graduated score of §2, which would ignore the weight of each header. The tool's version is pinned, so that a new release cannot change scores by itself. No version bump, for the same reason as 4.6a. An audit run without the option has no measurement, so 4.6b goes back to "not audited yet" and the Security score can step.
 
-**Version 1.2, decided 2027-01-02 (DOCS-023), not in force yet**: the weight of categories with fewer than three criteria goes down (§3.1). FEAT-071 creates the `MethodologyVersion` record together with category 12; until then, scores use the v1.1 weights. It is a MINOR version: at equal measurements, no global score of the portfolio moves by more than 2 points out of 100 (`system-design.md`§9).
+**Version 1.2, 2027-01-02**: the weight of categories with fewer than three criteria goes down (§3.1, DOCS-023), and category 12 is scored for the first time (FEAT-071): 12.2 and 12.3 read the repository's files, 12.1 refers to 4.2. It is a MINOR version: at equal measurements, the new weights move no global score of the portfolio by more than 2 points out of 100 (`system-design.md`§9). The first score of category 12 can add its own step, on any audit scored from now on. Human verdicts carry over.

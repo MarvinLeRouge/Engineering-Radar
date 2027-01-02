@@ -1,4 +1,4 @@
-"""7.3 and 8.2 refer to the criterion that scores their evidence (ADR 0015)."""
+"""7.3, 8.2 and 12.1 refer to the criterion that scores their evidence (ADR 0015)."""
 
 import pytest
 from radar_audit.scoring import score_repository
@@ -13,7 +13,7 @@ from sqlmodel import select
 
 @pytest.fixture
 def scored(db_session, tmp_path):
-    """Scores by (category, criterion) of a repository with a poor Dockerfile and no design doc."""
+    """Scores by (category, criterion): a poor Dockerfile, a secret and no design doc."""
     (tmp_path / "README.md").write_text("# Project\n\n## Installation\n\nRun it.\n")
     repository = Repository(name="repo", path=str(tmp_path))
     db_session.add(repository)
@@ -22,8 +22,10 @@ def scored(db_session, tmp_path):
     db_session.add(audit)
     db_session.commit()
     hadolint = {"code": "DL3008", "level": "warning", "line": 1, "message": "pin versions"}
+    secret = {"rule": "github-pat", "match": "hidden", "file": "app.py", "line": 1}
     for tool_name, raw_output in [
         ("hadolint", {"dockerfiles": [{"path": "Dockerfile", "findings": [hadolint]}]}),
+        ("gitleaks", {"findings": [secret]}),
         ("design-doc-presence", {"found_path": None, "non_blank_lines": 0}),
     ]:
         db_session.add(
@@ -59,6 +61,11 @@ REFERRING = [
         ("Documentation", "Architecture documentation"),
         ("Architecture & design", "Architectural documentation present"),
         "scored once, under 1.2 Architectural documentation present",
+    ),
+    (
+        ("Configuration management", "Secrets never hardcoded"),
+        ("Security", "Secrets in tracked history"),
+        "scored once, under 4.2 Secrets in tracked history",
     ),
 ]
 
