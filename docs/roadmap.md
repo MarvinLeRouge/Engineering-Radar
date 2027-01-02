@@ -251,7 +251,7 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 
 **2. Complete Security**
 
-- [ ] FEAT-069 - AuthN/authZ hygiene (4.6a): check first what 4.3 already covers with Semgrep, to avoid a new double count
+- [x] FEAT-069 - AuthN/authZ hygiene (4.6a): HTTP routes with no visible access check (FastAPI, NestJS, Fastify, Express, Laravel); Semgrep's authN/authZ rulesets were tried first and found nothing on access control
 - [ ] DOCS-022 - Design the checks that need a running application, starting with one the user has already started locally
 - [ ] FEAT-070 - HTTP security headers (4.6b), first criterion using a running application
 

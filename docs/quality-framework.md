@@ -50,7 +50,7 @@ Every criterion below is tagged with one of three archetypes, so the catalog doe
 
 All three feed the same weighted-average aggregation (§3). Archetype C's `N/A` and archetype A/B's own N/A conditions both use the identical N/A handling rule (§3), no separate mechanism.
 
-**Graduated severity score (v1.1; 2.3, 4.1, 4.2, 4.3, 4.4, 4.5)**: a form of archetype A. The worst item sets the highest score (LOW 8, MEDIUM 6, HIGH 4, CRITICAL 2), and the number `n` of items to fix lowers it by less than 2 points: `score = highest - 2 × (n - 1) / (n + 3)`. No item gives 10. Reasons and units counted: [ADR 0015](adr/0015-scoring-rules-v1-1.md).
+**Graduated severity score (v1.1; 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6a)**: a form of archetype A. The worst item sets the highest score (LOW 8, MEDIUM 6, HIGH 4, CRITICAL 2), and the number `n` of items to fix lowers it by less than 2 points: `score = highest - 2 × (n - 1) / (n + 3)`. No item gives 10. Reasons and units counted: [ADR 0015](adr/0015-scoring-rules-v1-1.md).
 
 ---
 
@@ -120,6 +120,7 @@ Added 2026-11-04 (FEAT-030). Some criteria judge the **application code** only; 
 | 5.3 Documentation-in-code (docstrings) | docvet, phpdoc-checker | excluded | excluded |
 | 2.1 Linter clean pass rate | Ruff, ESLint | **kept** | excluded |
 | Security (secrets, SAST, dependency and image vulnerabilities, Dockerfile hardening) | gitleaks, Semgrep, pip-audit, pnpm audit, composer audit, Trivy, Hadolint | **kept** | **kept** |
+| Security (access control on routes) | route heuristic | **excluded** | no effect |
 | Testing & reliability (unit, integration, E2E) | pytest, Vitest, Pest, Playwright | measured on the tests themselves | not applicable |
 
 **Why**:
@@ -175,7 +176,7 @@ Per category: objective, archetype, evidence/tool, weight note, confidence basel
 | 4.3 | SAST findings | A | Semgrep. Graduated score (§2) on each occurrence | HIGH | FP rate tracked per-rule via D14's `human_verdict` feedback loop |
 | 4.4 | Container image vulnerabilities | A | Trivy image scan, HIGH/CRITICAL. Graduated score (§2) on the packages to update, per image; vulnerabilities with no upstream fix yet only cap the score at 8 and stay in the weighted risk, shown apart as not fixable now | HIGH | `N/A` if no locally built image (`toolchain.md` precondition) |
 | 4.5 | Dockerfile hardening | A | Hadolint. Graduated score (§2) on each finding | HIGH | |
-| 4.6a | AuthN/authZ hygiene | A | Semgrep, registry authN/authZ rulesets (`p/security-audit` + framework-specific packs), candidate, not smoke-tested | - | Coverage likely uneven across FastAPI/Laravel/Vue-Node stacks, to verify at smoke-test; still gap until validated (§5) |
+| 4.6a | AuthN/authZ hygiene | A | Route heuristic (`route-auth-heuristic`): HTTP routes of FastAPI, NestJS, Fastify, Express and Laravel with no visible access check. Graduated score (§2) on each route: HIGH for a write, LOW for a read or a WebSocket | MEDIUM | Sign-in, health, documentation, home page and static file routes are left out. A repository that protects nothing gets one HIGH finding, and `N/A` once it is dismissed. `N/A` without HTTP routes. Tells whether a check is there, not whether it is right |
 | 4.6b | HTTP security headers | A | mdn-http-observatory (candidate, runtime check against a running server, graded score); fallback candidate `shcheck` (presence-only) | - | Same "needs a running server" precondition as Lighthouse/Playwright; still gap until validated (§5) |
 
 ### 4.5 Maintainability
@@ -289,7 +290,7 @@ A repo must never be penalized for a gap that's the audit system's fault, not th
 
 - **2.3 / 5.1 / 15.2**: cyclomatic complexity and dead-code detection for JS and PHP, plus dead-code for Python. Candidates identified 2026-08-26 (ESLint `complexity` rule in audit-owned config for JS complexity, PHPMD `codesize`/`unusedcode` for PHP complexity+dead-code, vulture for Python dead-code, all added to `toolchain.md`), but none smoke-tested yet, so still counted as a gap until validated.
 - **2.5**: code duplication detection. Candidate identified 2026-08-26: jscpd (single tool, Python/JS-TS/PHP/Vue), added to `toolchain.md`, not smoke-tested.
-- **4.6a / 4.6b**: authN/authZ hygiene and HTTP security headers. Candidates identified 2026-08-26 (Semgrep registry rulesets for 4.6a, mdn-http-observatory for 4.6b, `shcheck` as a lighter fallback), added to `toolchain.md`, but neither smoke-tested yet.
+- **4.6b**: HTTP security headers. Candidates identified 2026-08-26 (mdn-http-observatory, `shcheck` as a lighter fallback), added to `toolchain.md`, but not smoke-tested yet. 4.6a left this list on 2027-01-02 (FEAT-069, see §6).
 - **5.3**: docstring/comment coverage. Python (`docvet`, candidate) and PHP (`php-censor/phpdoc-checker`, candidate) identified 2026-08-26, added to `toolchain.md`, not smoke-tested. JS/TS has no candidate at all, existing "coverage" tools there measure TS type coverage, a different metric, not a substitute.
 - **10.2**: API contract linting (OpenAPI). Candidate identified 2026-08-26: Spectral (`spectral:oas` ruleset), added to `toolchain.md`, not smoke-tested.
 - **11.2**: license compliance. Candidates identified 2026-08-26: `pip-licenses` (Python), `license-checker-evergreen` (JS), `composer licenses --format=json` (PHP, native, already-validated), added to `toolchain.md`. Python/JS not smoke-tested; PHP effectively ready (no new tool involved).
@@ -316,3 +317,5 @@ Identifier: **Quality Framework v1.0**, frozen 2026-08-26, per the format and bu
 **Amendment 2026-11-05 (FEAT-034)**: a criterion with no normalizer in radar-audit is flagged `implemented = false` on each scoring run and reported as "not implemented yet" instead of a score. It enters no category or global average (weights are redistributed among scored criteria, as in §3.3), and it is not treated as missing data (§3.4). A category is implemented when at least one of its criteria is.
 
 **Version 1.1, 2026-12-24**: the scoring rules of 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 7.3 and 8.2 change, for two reasons: some evidence was counted twice, and the number of findings had no effect on severity-based scores. The reasons, the formula and the expected effects are in [ADR 0015](adr/0015-scoring-rules-v1-1.md). In force since FEAT-067: the graduated severity score on 2.3 and 4.1 to 4.5; since FEAT-068: 7.3 refers to 4.5 and 8.2 to 1.2; since FEAT-063: 5.1 crosses complexity with git churn. The portfolio was audited and scored again on 2026-12-29 (CHORE-024, before/after scores in the ADR): audits made before FEAT-063 hold no churn, so 5.1 stays unscored on them. Unlike the amendments above, this change bumps the `MethodologyVersion` record; human verdicts carry over between versions since FEAT-066.
+
+**Amendment 2027-01-02 (FEAT-069)**: 4.6a is now scored, by reading the routes instead of running Semgrep's registry rulesets. Tried on the 10 portfolio repositories, `p/security-audit` and `p/jwt` gave 8 findings, none about access control, 3 of them already counted in 4.3. No version bump: a criterion that had no score gets one, no existing rule changes. Security scores can step on the first audit after this change; older audits hold no route evidence, so 4.6a stays unscored on them.

@@ -23,7 +23,7 @@ tool was selected.
 
 ## Coverage
 
-34 tool runners (`DEFAULT_RUNNERS` in `src/radar_audit/cli.py`) feed 30
+36 tool runners (`DEFAULT_RUNNERS` in `src/radar_audit/cli.py`) feed 31
 implemented criteria (`CRITERION_NORMALIZERS` in
 `src/radar_audit/normalizers/__init__.py`) across categories 1, 2, 3, 4, 5, 7,
 8 and 9. Category 6 (Performance) is deferred, since its only criterion needs
@@ -34,7 +34,7 @@ the audited repository's running server; categories 10 to 15 are not started.
 | 1. Architecture & design | dependency-cruiser, pydeps, Radon (raw), static LOC count, design-doc presence |
 | 2. Code quality | Ruff, ESLint, Pint, mypy, tsc, PHPStan, Radon, ESLint complexity, PHPMD, pre-commit gate, jscpd |
 | 3. Testing & reliability | pytest-cov, Vitest, Pest, integration-test heuristic, CI workflow inspection, Playwright presence |
-| 4. Security | pip-audit, pnpm audit, composer audit, gitleaks, Semgrep, Trivy (images), hadolint |
+| 4. Security | pip-audit, pnpm audit, composer audit, gitleaks, Semgrep, Trivy (images), hadolint, route access-control heuristic |
 | 5. Maintainability | Radon, ESLint complexity, PHPMD, Vulture, Knip, docvet, phpdoc-checker |
 | 7. DevOps / CI-CD | actionlint, hadolint; Traefik parity and deployment automation read the repository at scoring time |
 | 8. Documentation | none: the repository is read at scoring time |

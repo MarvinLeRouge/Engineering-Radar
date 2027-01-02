@@ -10,6 +10,7 @@ from radar_core.models.scoring import Score, ScoringRun
 from sqlmodel import Session
 
 from radar_audit.normalizers.api_documentation import normalize_api_documentation
+from radar_audit.normalizers.authn_authz_hygiene import normalize_authn_authz_hygiene
 from radar_audit.normalizers.ci_health import normalize_ci_health
 from radar_audit.normalizers.ci_test_execution import normalize_ci_test_execution
 from radar_audit.normalizers.code_duplication import normalize_code_duplication
@@ -75,6 +76,7 @@ CRITERION_NORMALIZERS: dict[tuple[str, str], NormalizerFn] = {
     ("Security", "SAST findings"): normalize_sast_findings,
     ("Security", "Container image vulnerabilities"): normalize_container_image_vulnerabilities,
     ("Security", "Dockerfile hardening"): normalize_dockerfile_hardening,
+    ("Security", "AuthN/authZ hygiene"): normalize_authn_authz_hygiene,
     ("DevOps / CI-CD", "CI presence & health"): normalize_ci_health,
     ("DevOps / CI-CD", "Container build hardening"): refers_to("4.5 Dockerfile hardening"),
     (

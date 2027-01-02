@@ -25,8 +25,8 @@ sélection de chaque outil.
 
 ## Couverture
 
-34 runners d'outils (`DEFAULT_RUNNERS` dans `src/radar_audit/cli.py`)
-alimentent 30 critères implémentés (`CRITERION_NORMALIZERS` dans
+36 runners d'outils (`DEFAULT_RUNNERS` dans `src/radar_audit/cli.py`)
+alimentent 31 critères implémentés (`CRITERION_NORMALIZERS` dans
 `src/radar_audit/normalizers/__init__.py`) répartis sur les catégories 1, 2,
 3, 4, 5, 7, 8 et 9. La catégorie 6 (Performance) est reportée, car son seul
 critère a besoin du serveur en fonctionnement du dépôt audité ; les catégories
@@ -37,7 +37,7 @@ critère a besoin du serveur en fonctionnement du dépôt audité ; les catégor
 | 1. Architecture & conception | dependency-cruiser, pydeps, Radon (raw), comptage statique de lignes, présence de documentation de conception |
 | 2. Qualité du code | Ruff, ESLint, Pint, mypy, tsc, PHPStan, Radon, complexité ESLint, PHPMD, pre-commit gate, jscpd |
 | 3. Tests & fiabilité | pytest-cov, Vitest, Pest, heuristique de tests d'intégration, inspection des workflows CI, présence de Playwright |
-| 4. Sécurité | pip-audit, pnpm audit, composer audit, gitleaks, Semgrep, Trivy (images), hadolint |
+| 4. Sécurité | pip-audit, pnpm audit, composer audit, gitleaks, Semgrep, Trivy (images), hadolint, heuristique de contrôle d'accès des routes |
 | 5. Maintenabilité | Radon, complexité ESLint, PHPMD, Vulture, Knip, docvet, phpdoc-checker |
 | 7. DevOps / CI-CD | actionlint, hadolint ; la parité Traefik et l'automatisation du déploiement lisent le dépôt au moment du scoring |
 | 8. Documentation | aucun : le dépôt est lu au moment du scoring |

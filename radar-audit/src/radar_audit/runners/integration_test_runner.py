@@ -45,9 +45,9 @@ class IntegrationTestRunner:
         """Classifies each test file as integration or unit, keeping the signal that decided,
         and lists the API route groups the code declares and integration tests reach."""
         start = time.monotonic()
-        paths = _walk(target_path, exclude_paths)
-        declared = _declared_route_groups([p for p in paths if not _is_test_file(p)], target_path)
-        files, excluded = _classify_tests([p for p in paths if _is_test_file(p)], target_path)
+        paths = walk_files(target_path, exclude_paths)
+        declared = _declared_route_groups([p for p in paths if not is_test_file(p)], target_path)
+        files, excluded = _classify_tests([p for p in paths if is_test_file(p)], target_path)
         reached = _reached_route_groups(files, target_path)
 
         duration_ms = int((time.monotonic() - start) * 1000)
@@ -66,7 +66,7 @@ class IntegrationTestRunner:
         )
 
 
-def _walk(target_path: Path, exclude_paths: list[Path]) -> list[Path]:
+def walk_files(target_path: Path, exclude_paths: list[Path]) -> list[Path]:
     return [
         p
         for p in sorted(target_path.rglob("*"))
@@ -122,7 +122,7 @@ def _classify_tests(
     return files, excluded
 
 
-def _is_test_file(file_path: Path) -> bool:
+def is_test_file(file_path: Path) -> bool:
     name, stem, suffix = file_path.name, file_path.stem, file_path.suffix
     if suffix == ".py":
         return name.startswith("test_") or name.endswith("_test.py")
@@ -168,7 +168,7 @@ def _exclusion_reason(
         return "e2e_or_smoke"
     directory = file_path.parent
     if directory not in package_cache:
-        package_cache[directory] = _nearest_package_dependencies(directory, target_path)
+        package_cache[directory] = nearest_package_dependencies(directory, target_path)
     dependencies = package_cache[directory]
     if dependencies & _FRONTEND_FRAMEWORKS and not dependencies & _SERVER_FRAMEWORKS:
         return "frontend"
@@ -220,7 +220,7 @@ def _is_integration_mark(node: ast.AST) -> bool:
     return ast.unparse(node) == "pytest.mark.integration"
 
 
-def _nearest_package_dependencies(directory: Path, target_path: Path) -> frozenset[str]:
+def nearest_package_dependencies(directory: Path, target_path: Path) -> frozenset[str]:
     """Dependency names of the package.json closest to `directory`, within the repository."""
     while True:
         package_json = directory / "package.json"

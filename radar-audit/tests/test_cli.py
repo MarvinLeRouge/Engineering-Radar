@@ -119,6 +119,7 @@ def test_real_run_persists_audit_and_tool_results(tmp_path, monkeypatch):
             "ci-workflow",
             "gitleaks",
             "semgrep",
+            "route-auth-heuristic",
             "trivy-image",
             "hadolint",
             "actionlint",
