@@ -50,7 +50,7 @@ Chaque critère ci-dessous est étiqueté avec l'un des trois archétypes, afin 
 
 Les trois alimentent la même agrégation par moyenne pondérée (§3). Le `N/A` de l'archétype C et les propres conditions N/A des archétypes A/B utilisent tous la règle de gestion N/A identique (§3), pas de mécanisme séparé.
 
-**Note graduée par sévérité (v1.1 ; 2.3, 4.1, 4.2, 4.3, 4.4, 4.5)** : une forme de l'archétype A. Le pire élément fixe la note maximale (LOW 8, MEDIUM 6, HIGH 4, CRITICAL 2), et le nombre `n` d'éléments à corriger l'abaisse de moins de 2 points : `note = maximum - 2 × (n - 1) / (n + 3)`. Aucun élément donne 10. Raisons et unités comptées : [ADR 0015](adr/0015-scoring-rules-v1-1.md).
+**Note graduée par sévérité (v1.1 ; 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6a)** : une forme de l'archétype A. Le pire élément fixe la note maximale (LOW 8, MEDIUM 6, HIGH 4, CRITICAL 2), et le nombre `n` d'éléments à corriger l'abaisse de moins de 2 points : `note = maximum - 2 × (n - 1) / (n + 3)`. Aucun élément donne 10. Raisons et unités comptées : [ADR 0015](adr/0015-scoring-rules-v1-1.md).
 
 ---
 
@@ -120,6 +120,7 @@ Ajouté le 2026-11-04 (FEAT-030). Certains critères jugent uniquement le **code
 | 5.3 Documentation dans le code (docstrings) | docvet, phpdoc-checker | exclus | exclues |
 | 2.1 Taux de passage du linter | Ruff, ESLint | **gardés** | exclues |
 | Sécurité (secrets, SAST, vulnérabilités des dépendances et des images, durcissement des Dockerfile) | gitleaks, Semgrep, pip-audit, pnpm audit, composer audit, Trivy, Hadolint | **gardés** | **gardées** |
+| Sécurité (contrôle d'accès des routes) | heuristique sur les routes | **exclus** | sans effet |
 | Tests & fiabilité (unitaires, intégration, E2E) | pytest, Vitest, Pest, Playwright | mesurés sur les tests eux-mêmes | sans objet |
 
 **Pourquoi** :
@@ -175,7 +176,7 @@ Par catégorie : objectif, archétype, preuve/outil, note de poids, confiance de
 | 4.3 | Constats SAST | A | Semgrep. Note graduée (§2) sur chaque occurrence | HAUTE | Taux de FP suivi par règle via la boucle de feedback `human_verdict` de D14 |
 | 4.4 | Vulnérabilités d'image conteneur | A | Scan d'image Trivy, HIGH/CRITICAL. Note graduée (§2) sur les paquets à mettre à jour, par image ; les vulnérabilités sans correctif amont plafonnent seulement le score à 8 et restent dans le risque pondéré, affichées à part comme non corrigeables maintenant | HAUTE | `N/A` si aucune image construite localement (précondition `toolchain.md`) |
 | 4.5 | Durcissement du Dockerfile | A | Hadolint. Note graduée (§2) sur chaque constat | HAUTE | |
-| 4.6a | Hygiène AuthN/AuthZ | A | Semgrep, rulesets registry authN/authZ (`p/security-audit` + packs spécifiques au framework), candidat, non smoke-testé | - | Couverture probablement inégale entre les stacks FastAPI/Laravel/Vue-Node, à vérifier au smoke-test ; toujours une lacune jusqu'à validation (§5) |
+| 4.6a | Hygiène AuthN/AuthZ | A | Heuristique sur les routes (`route-auth-heuristic`) : routes HTTP FastAPI, NestJS, Fastify, Express et Laravel sans contrôle d'accès visible. Note graduée (§2) sur chaque route : HIGH pour une écriture, LOW pour une lecture ou un WebSocket | MOYENNE | Les routes de connexion, de santé, de documentation, la page d'accueil et les fichiers statiques sont écartés. Un dépôt qui ne protège rien reçoit un seul finding HIGH, puis `N/A` si ce finding est écarté. `N/A` sans route HTTP. Indique si un contrôle existe, pas s'il est correct |
 | 4.6b | En-têtes de sécurité HTTP | A | mdn-http-observatory (candidat, vérification runtime contre un serveur actif, score noté) ; candidat de repli `shcheck` (présence uniquement) | - | Même précondition « nécessite un serveur actif » que Lighthouse/Playwright ; toujours une lacune jusqu'à validation (§5) |
 
 ### 4.5 Maintenabilité
@@ -289,7 +290,7 @@ Un dépôt ne doit jamais être pénalisé pour une lacune qui est la faute du s
 
 - **2.3 / 5.1 / 15.2** : détection de complexité cyclomatique et de code mort pour JS et PHP, plus code mort pour Python. Candidats identifiés le 2026-08-26 (règle ESLint `complexity` en config détenue par l'audit pour la complexité JS, PHPMD `codesize`/`unusedcode` pour la complexité+code mort PHP, vulture pour le code mort Python, tous ajoutés à `toolchain.md`), mais aucun smoke-testé pour l'instant, donc toujours compté comme une lacune jusqu'à validation.
 - **2.5** : détection de duplication de code. Candidat identifié le 2026-08-26 : jscpd (outil unique, Python/JS-TS/PHP/Vue), ajouté à `toolchain.md`, pas smoke-testé.
-- **4.6a / 4.6b** : hygiène authN/authZ et en-têtes de sécurité HTTP. Candidats identifiés le 2026-08-26 (rulesets registry Semgrep pour 4.6a, mdn-http-observatory pour 4.6b, `shcheck` comme repli plus léger), ajoutés à `toolchain.md`, mais aucun smoke-testé pour l'instant.
+- **4.6b** : en-têtes de sécurité HTTP. Candidats identifiés le 2026-08-26 (mdn-http-observatory, `shcheck` comme repli plus léger), ajoutés à `toolchain.md`, mais pas encore smoke-testés. 4.6a a quitté cette liste le 2027-01-02 (FEAT-069, voir §6).
 - **5.3** : couverture docstring/commentaire. Python (`docvet`, candidat) et PHP (`php-censor/phpdoc-checker`, candidat) identifiés le 2026-08-26, ajoutés à `toolchain.md`, pas smoke-testés. JS/TS n'a aucun candidat du tout, les outils de « couverture » existants y mesurent la couverture de type TS, une métrique différente, pas un substitut.
 - **10.2** : linting de contrat API (OpenAPI). Candidat identifié le 2026-08-26 : Spectral (ruleset `spectral:oas`), ajouté à `toolchain.md`, pas smoke-testé.
 - **11.2** : conformité des licences. Candidats identifiés le 2026-08-26 : `pip-licenses` (Python), `license-checker-evergreen` (JS), `composer licenses --format=json` (PHP, natif, déjà validé), ajoutés à `toolchain.md`. Python/JS pas smoke-testés ; PHP effectivement prêt (aucun nouvel outil impliqué).
@@ -316,3 +317,5 @@ Identifiant : **Quality Framework v1.0**, gelé le 2026-08-26, selon le format e
 **Amendement du 2026-11-05 (FEAT-034)** : un critère sans normalizer dans radar-audit est marqué `implemented = false` à chaque scoring et affiché « pas encore implémenté » au lieu d'un score. Il n'entre dans aucune moyenne de catégorie ni globale (poids redistribués entre les critères notés, comme au §3.3), et il n'est pas traité comme une donnée manquante (§3.4). Une catégorie est implémentée dès qu'un de ses critères l'est.
 
 **Version 1.1, 2026-12-24** : les règles de notation de 2.3, 4.1, 4.2, 4.3, 4.4, 4.5, 5.1, 7.3 et 8.2 changent, pour deux raisons : certaines preuves étaient comptées deux fois, et le nombre de findings n'avait aucun effet sur les notes fondées sur la sévérité. Les raisons, la formule et les effets attendus sont dans l'[ADR 0015](adr/0015-scoring-rules-v1-1.md). En vigueur depuis FEAT-067 : la note graduée par sévérité sur 2.3 et 4.1 à 4.5 ; depuis FEAT-068 : 7.3 renvoie à 4.5 et 8.2 à 1.2 ; depuis FEAT-063 : 5.1 croise la complexité avec le churn git. Le portfolio a été réaudité et renoté le 2026-12-29 (CHORE-024, notes avant/après dans l'ADR) : les audits antérieurs à FEAT-063 ne contiennent pas le churn, 5.1 y reste donc non noté. Contrairement aux amendements ci-dessus, ce changement incrémente l'enregistrement `MethodologyVersion` ; les verdicts humains sont conservés d'une version à l'autre depuis FEAT-066.
+
+**Amendement du 2027-01-02 (FEAT-069)** : 4.6a est maintenant noté, en lisant les routes au lieu de lancer les rulesets registry de Semgrep. Essayés sur les 10 dépôts du portfolio, `p/security-audit` et `p/jwt` ont donné 8 findings, aucun sur le contrôle d'accès, dont 3 déjà comptés en 4.3. Pas de changement de version : un critère sans note en reçoit une, aucune règle existante ne change. Les notes de Sécurité peuvent bouger au premier audit qui suit ; les audits antérieurs n'ont aucune preuve sur les routes, donc 4.6a y reste sans note.

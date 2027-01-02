@@ -54,6 +54,7 @@ from radar_audit.runners.pydeps_runner import PydepsRunner
 from radar_audit.runners.pytest_coverage_runner import PytestCoverageRunner
 from radar_audit.runners.radon_complexity_runner import RadonComplexityRunner
 from radar_audit.runners.radon_module_size_runner import RadonModuleSizeRunner
+from radar_audit.runners.route_auth_runner import RouteAuthRunner
 from radar_audit.runners.ruff_runner import RuffRunner
 from radar_audit.runners.semgrep_runner import SemgrepRunner
 from radar_audit.runners.static_loc_runner import StaticLocRunner
@@ -105,6 +106,7 @@ DEFAULT_RUNNERS: list[ToolRunner] = [
     ComposerAuditRunner(),
     GitleaksRunner(),
     SemgrepRunner(),
+    RouteAuthRunner(),
     TrivyImageRunner(),
     HadolintRunner(),
     ActionlintRunner(),

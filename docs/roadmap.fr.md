@@ -252,7 +252,7 @@ Corriger d'abord les notes existantes, puis ajouter les critères manquants. Rai
 
 **2. Compléter la sécurité**
 
-- [ ] FEAT-069 - Hygiène authN/authZ (4.6a) : vérifier d'abord ce que 4.3 couvre déjà avec Semgrep, pour éviter un nouveau double comptage
+- [x] FEAT-069 - Hygiène authN/authZ (4.6a) : routes HTTP sans contrôle d'accès visible (FastAPI, NestJS, Fastify, Express, Laravel) ; les rulesets authN/authZ de Semgrep, essayés d'abord, n'ont rien trouvé sur le contrôle d'accès
 - [ ] DOCS-022 - Concevoir les vérifications qui demandent une application lancée, en commençant par une application que l'utilisateur a déjà démarrée en local
 - [ ] FEAT-070 - En-têtes de sécurité HTTP (4.6b), premier critère utilisant une application lancée
 

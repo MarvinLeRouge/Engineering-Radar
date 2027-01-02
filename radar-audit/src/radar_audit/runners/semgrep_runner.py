@@ -14,8 +14,8 @@ class SemgrepRunner:
     """Runs Semgrep's default/auto ruleset for SAST findings (criterion 4.3).
 
     Uses `--config auto` (the general-purpose default ruleset), not the
-    authN/authZ-focused registry packs -- those are reserved for the deferred
-    criterion 4.6a.
+    authN/authZ-focused registry packs: they report no access control problem on the
+    portfolio, so criterion 4.6a reads the routes instead (see `RouteAuthRunner`).
     """
 
     tool_name = "semgrep"

@@ -190,6 +190,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(radar-audit)* Grade severity scores by number of findings
 - *(radar-audit)* Score shared evidence under one criterion only
 - *(radar-audit)* Cross complexity hotspots with git churn
+- *(radar-audit)* Score access control on HTTP routes
 
 ### 🐛 Bug Fixes
 
