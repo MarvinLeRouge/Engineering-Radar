@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from radar_core.badge import BADGE_LABEL, BadgeResponse, badge_color, score_out_of_100
 from radar_core.enums import HumanVerdict, ScoreLevel
 from radar_core.finding_ordering import PRIORITY_ORDER_BY
+from radar_core.live_measurement import get_live_measurement
 from radar_core.models.audit import Audit
 from radar_core.models.finding import Finding, Recommendation
 from radar_core.models.methodology import Category, Criterion
@@ -143,12 +144,17 @@ def _findings_page(
 
 def _build_criterion_report(
     session: Session,
-    scoring_run_id: int,
+    scoring_run: ScoringRun,
     criterion: Criterion,
     criterion_score: Score | None,
     counts: _FindingCounts,
 ) -> CriterionReport:
     status = _criterion_status(criterion_score)
+    measurement = (
+        get_live_measurement(session, scoring_run.audit_id, criterion.name)
+        if status == "scored"
+        else None
+    )
     return CriterionReport(
         id=criterion.id,  # type: ignore[arg-type]
         name=criterion.name,
@@ -158,7 +164,9 @@ def _build_criterion_report(
         if criterion_score is not None and status != "not_applicable"
         else None,
         na_reason=criterion_score.na_reason if criterion_score else None,
-        findings=_findings_page(session, scoring_run_id, criterion.id, 0)  # type: ignore[arg-type]
+        measured_host=measurement.host if measurement else None,
+        measured_at=measurement.measured_at if measurement else None,
+        findings=_findings_page(session, scoring_run.id, criterion.id, 0)  # type: ignore[arg-type]
         if counts.total
         else [],
         findings_total=counts.total,
@@ -171,7 +179,7 @@ def _build_category_report(
     session: Session,
     category: Category,
     category_score: Score | None,
-    scoring_run_id: int,
+    scoring_run: ScoringRun,
     criterion_scores: dict[int | None, Score],
     counts_by_criterion: dict[int, _FindingCounts],
 ) -> CategoryReport:
@@ -181,7 +189,7 @@ def _build_category_report(
     criterion_reports = [
         _build_criterion_report(
             session,
-            scoring_run_id,
+            scoring_run,
             criterion,
             criterion_scores.get(criterion.id),
             counts_by_criterion.get(criterion.id, _FindingCounts()),  # type: ignore[arg-type]
@@ -269,7 +277,7 @@ def get_repository_report(
             session,
             category,
             category_scores.get(category.id),
-            scoring_run.id,  # type: ignore[arg-type]
+            scoring_run,
             criterion_scores,
             counts_by_criterion,
         )

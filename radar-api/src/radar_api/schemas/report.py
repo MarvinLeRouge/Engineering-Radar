@@ -33,6 +33,9 @@ class CriterionReport(BaseModel):
     implemented: bool
     value: float | None
     na_reason: str | None
+    # Set when the score comes from the deployed application, not from the audited commit.
+    measured_host: str | None
+    measured_at: datetime | None
     # First page only: the rest comes from the criterion findings endpoint.
     findings: list[FindingReport]
     findings_total: int

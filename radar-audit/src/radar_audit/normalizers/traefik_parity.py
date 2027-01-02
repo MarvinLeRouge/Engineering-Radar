@@ -16,9 +16,9 @@ from radar_core.models.methodology import Criterion
 from radar_core.models.scoring import Score, ScoringRun
 from sqlmodel import Session
 
+from radar_audit.deployment import find_prod_compose
 from radar_audit.normalizers.shared import (
     add_finding_with_recommendation,
-    find_prod_compose,
     get_repository_path,
     is_dismissed,
     save_criterion_score,

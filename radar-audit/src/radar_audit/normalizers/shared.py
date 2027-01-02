@@ -435,28 +435,6 @@ def has_success_payload(tool_result: ToolResult, payload_key: str) -> bool:
     return isinstance(raw_output.get(payload_key), list)
 
 
-_PROD_COMPOSE_CANDIDATES = (
-    "docker-compose.prod.yml",
-    "docker-compose.production.yml",
-    "compose.prod.yml",
-    "compose.prod.yaml",
-)
-
-
-def find_prod_compose(target_path: Path) -> Path | None:
-    """Find the repository's production Docker Compose file, if any.
-
-    Shared by criteria 7.2 (D11) and 9.3, which both use its presence as the
-    signal for "this repo deploys a long-lived service" -- 9.3's health-check
-    criterion is N/A using the same reasoning D11 already established for 7.2.
-    """
-    for candidate in _PROD_COMPOSE_CANDIDATES:
-        candidate_path = target_path / candidate
-        if candidate_path.is_file():
-            return candidate_path
-    return None
-
-
 _PACKAGE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+")
 
 

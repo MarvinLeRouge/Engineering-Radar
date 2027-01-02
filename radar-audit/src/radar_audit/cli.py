@@ -37,6 +37,7 @@ from radar_audit.runners.eslint_lint_runner import EslintLintRunner
 from radar_audit.runners.git_churn_runner import GitChurnRunner
 from radar_audit.runners.gitleaks_runner import GitleaksRunner
 from radar_audit.runners.hadolint_runner import HadolintRunner
+from radar_audit.runners.http_observatory_runner import HttpObservatoryRunner
 from radar_audit.runners.integration_test_runner import IntegrationTestRunner
 from radar_audit.runners.jscpd_runner import JscpdRunner
 from radar_audit.runners.knip_runner import KnipRunner
@@ -111,6 +112,8 @@ DEFAULT_RUNNERS: list[ToolRunner] = [
     HadolintRunner(),
     ActionlintRunner(),
 ]
+# Runners sending requests to the deployed application, added by --allow-live-checks (ADR 0016).
+LIVE_RUNNERS: list[ToolRunner] = [HttpObservatoryRunner()]
 
 
 class MissingDatabaseUrlError(RuntimeError):
@@ -155,6 +158,9 @@ def main() -> None:
 
 _REPO_NAMES_ARGUMENT = typer.Argument(None, help="Repository names from portfolio.yaml")
 _ALL_OPTION = typer.Option(False, "--all", help="Every repository in portfolio.yaml")
+_LIVE_OPTION = typer.Option(
+    False, "--allow-live-checks", help="Also send requests to each repository's deployed site"
+)
 _CONFIG_OPTION = typer.Option(DEFAULT_PORTFOLIO_YAML, "--config", help="Path to portfolio.yaml")
 
 
@@ -165,10 +171,12 @@ def run(
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print the audit plan without executing anything"
     ),
+    allow_live_checks: bool = _LIVE_OPTION,
     config_path: Path = _CONFIG_OPTION,
 ) -> None:
     """Run the tool audits of the given repositories in turn, or print the plans with --dry-run."""
-    _batch(repo_names, all_repos, config_path, dry_run, do_run=True, do_score=False)
+    runners = _runners(allow_live_checks)
+    _batch(repo_names, all_repos, config_path, dry_run, runners=runners, do_score=False)
 
 
 @app.command()
@@ -178,7 +186,7 @@ def score(
     config_path: Path = _CONFIG_OPTION,
 ) -> None:
     """Compute and persist the scoring run of each given repository's latest audit, in turn."""
-    _batch(repo_names, all_repos, config_path, False, do_run=False, do_score=True)
+    _batch(repo_names, all_repos, config_path, False, runners=None, do_score=True)
 
 
 @app.command()
@@ -186,10 +194,16 @@ def audit(
     repo_names: list[str] | None = _REPO_NAMES_ARGUMENT,
     all_repos: bool = _ALL_OPTION,
     dry_run: bool = typer.Option(False, "--dry-run", help="Print the audit plans, score nothing"),
+    allow_live_checks: bool = _LIVE_OPTION,
     config_path: Path = _CONFIG_OPTION,
 ) -> None:
     """Run every given repository's audit, then score each one whose run succeeded."""
-    _batch(repo_names, all_repos, config_path, dry_run, do_run=True, do_score=True)
+    runners = _runners(allow_live_checks)
+    _batch(repo_names, all_repos, config_path, dry_run, runners=runners, do_score=True)
+
+
+def _runners(allow_live_checks: bool) -> list[ToolRunner]:
+    return [*DEFAULT_RUNNERS, *LIVE_RUNNERS] if allow_live_checks else DEFAULT_RUNNERS
 
 
 def _batch(
@@ -198,21 +212,23 @@ def _batch(
     config_path: Path,
     dry_run: bool,
     *,
-    do_run: bool,
+    runners: list[ToolRunner] | None,
     do_score: bool,
 ) -> None:
+    """Audit with `runners` (None: no audit), then score if asked, or only print the plans."""
     if all_repos == bool(repo_names):
         raise typer.BadParameter("Provide repository names or use --all, not both")
 
     try:
-        config = load_portfolio_config(config_path) if do_run or all_repos else None
+        config = load_portfolio_config(config_path) if runners is not None or all_repos else None
         names = _batch_names(config, repo_names or [], all_repos)
         if dry_run:
-            assert config is not None  # dry runs exist only where audits run
+            # dry runs exist only where audits run
+            assert config is not None and runners is not None
             for name in names:
-                _print_plan(plan_audit(config, name))
+                _print_plan(plan_audit(config, name), runners)
             return
-        outcomes = _execute_batch(config, names, do_run=do_run, do_score=do_score)
+        outcomes = _execute_batch(config, names, runners=runners, do_score=do_score)
     except _EXPECTED_ERRORS as exc:
         typer.secho(f"Error: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(1) from exc
@@ -231,15 +247,19 @@ def _batch_names(
 
 
 def _execute_batch(
-    config: PortfolioConfig | None, names: list[str], *, do_run: bool, do_score: bool
+    config: PortfolioConfig | None,
+    names: list[str],
+    *,
+    runners: list[ToolRunner] | None,
+    do_score: bool,
 ) -> dict[str, _RepoOutcome]:
     engine = get_engine(_database_url())
     session = get_session(engine)
     try:
         outcomes = {name: _RepoOutcome(score_requested=do_score) for name in names}
-        if do_run:
+        if runners is not None:
             assert config is not None  # loaded whenever audits run
-            _run_all(session, config, outcomes)
+            _run_all(session, config, outcomes, runners)
         if do_score:
             _score_all(session, outcomes)
         return outcomes
@@ -248,11 +268,14 @@ def _execute_batch(
         engine.dispose()
 
 
-def _run_all(session: Session, config: PortfolioConfig, outcomes: dict[str, _RepoOutcome]) -> None:
+def _run_all(
+    session: Session,
+    config: PortfolioConfig,
+    outcomes: dict[str, _RepoOutcome],
+    runners: list[ToolRunner],
+) -> None:
     for name, outcome in outcomes.items():
-        audited = _attempt(
-            session, name, partial(execute_audit, session, config, name, DEFAULT_RUNNERS)
-        )
+        audited = _attempt(session, name, partial(execute_audit, session, config, name, runners))
         outcome.run = audited is not None
 
 
@@ -321,13 +344,13 @@ def _attempt[T](session: Session, repo_name: str, step: Callable[[], T]) -> T | 
         return None
 
 
-def _print_plan(plan: AuditPlan) -> None:
+def _print_plan(plan: AuditPlan, runners: list[ToolRunner]) -> None:
     typer.echo(f"Repository: {plan.repository_name} ({plan.repository_path})")
     typer.echo(f"Excluded worktrees: {[str(p) for p in plan.exclude_paths]}")
     typer.echo(f"Excluded git-ignored paths: {len(plan.ignored_paths)}")
     for subproject in plan.subprojects:
         typer.echo(f"  subproject: {subproject.path} [{subproject.stack}]")
-    for run in planned_runs(plan, DEFAULT_RUNNERS):
+    for run in planned_runs(plan, runners):
         typer.echo(f"  {run.target_path}: would run: {run.runner.tool_name}")
 
 

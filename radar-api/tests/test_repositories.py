@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from radar_core.enums import (
     Confidence,
     FindingSeverity,
@@ -6,7 +8,7 @@ from radar_core.enums import (
     ScoreLevel,
     ScoringModel,
 )
-from radar_core.models.audit import Audit
+from radar_core.models.audit import Audit, ToolResult
 from radar_core.models.finding import Finding, Recommendation
 from radar_core.models.methodology import Category, Criterion, MethodologyVersion
 from radar_core.models.repository import Repository
@@ -251,6 +253,53 @@ def test_get_repository_report_marks_not_applicable_criterion_with_null_value(cl
     criterion_report = response.json()["categories"][0]["criteria"][0]
     assert criterion_report["status"] == "not_applicable"
     assert criterion_report["value"] is None
+
+
+def test_get_repository_report_says_where_a_live_criterion_was_measured(client, db_session):
+    repo = _make_repository(db_session, "repo-live")
+    scoring_run = _make_scoring_run(db_session, repo, global_score=5.0)
+    category, other = _seed_category_and_criterion(db_session, scoring_run.methodology_version_id)
+    live = Criterion(
+        category_id=category.id,
+        name="HTTP security headers",
+        description="...",
+        weight=1.0,
+        scoring_model=ScoringModel.FIXED_SCALE,
+    )
+    db_session.add(live)
+    db_session.commit()
+    for criterion in (live, other):
+        db_session.add(
+            Score(
+                scoring_run_id=scoring_run.id,
+                criterion_id=criterion.id,
+                level=ScoreLevel.CRITERION,
+                value=5.0,
+                confidence=Confidence.MEDIUM,
+            )
+        )
+    db_session.add(
+        ToolResult(
+            audit_id=scoring_run.audit_id,
+            subproject_path=".",
+            tool_name="mdn-http-observatory",
+            tool_version="1.7.2",
+            command="stub",
+            raw_output={"host": "app.example.com", "tests": []},
+            exit_code=0,
+            ran_at=datetime(2027, 1, 2, 15, 0, tzinfo=UTC),
+            duration_ms=1,
+        )
+    )
+    db_session.commit()
+
+    response = client.get(f"/repositories/{repo.id}/report")
+
+    criteria = {c["name"]: c for c in response.json()["categories"][0]["criteria"]}
+    measured = criteria["HTTP security headers"]
+    assert measured["measured_host"] == "app.example.com"
+    assert measured["measured_at"].startswith("2027-01-02T15:00:00")
+    assert criteria[other.name]["measured_host"] is None
 
 
 def test_get_repository_report_with_scoring_run_id_returns_that_specific_run(client, db_session):

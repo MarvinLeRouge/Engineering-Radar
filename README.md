@@ -220,7 +220,7 @@ Recording a verdict or a status from the dashboard also needs `RADAR_API_KEY`, s
 
 The data model (`radar-core`) is stable and the audit engine (`radar-audit`) is operational. It currently covers 8 of the 15 Quality Framework categories: 1 (Architecture & design), 2 (Code quality), 3 (Testing & reliability), 4 (Security), 5 (Maintainability), 7 (DevOps / CI-CD), 8 (Documentation) and 9 (Observability / operations). Category 6 (Performance) is deferred, since its only criterion requires the audited repository's own running server; categories 10 to 15 are still to come.
 
-It implements 31 criteria across these categories. Each scoring run produces per-criterion results with an explicit scored / not applicable / not yet audited state, prioritized findings, recommendations and roadmap items. A minimal API (`radar-api`) serves them, with a quality-assessment badge, and the local dashboard (`radar-dashboard`) shows the report, the roadmap and the score and risk trends of each repository.
+It implements 32 criteria across these categories. Each scoring run produces per-criterion results with an explicit scored / not applicable / not yet audited state, prioritized findings, recommendations and roadmap items. A minimal API (`radar-api`) serves them, with a quality-assessment badge, and the local dashboard (`radar-dashboard`) shows the report, the roadmap and the score and risk trends of each repository.
 
 Next steps: the full portfolio audit, ROI indicators for the roadmap, and detection of resolved, new and regressed findings across re-audits. See [`docs/roadmap.md`](docs/roadmap.md) for the detailed, up-to-date status.
 

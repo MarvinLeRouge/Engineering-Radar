@@ -7,6 +7,7 @@ from pathlib import Path
 from radar_core.badge import score_out_of_100
 from radar_core.enums import ScoreLevel
 from radar_core.finding_ordering import sort_findings_by_priority
+from radar_core.live_measurement import LiveMeasurement, get_live_measurement
 from radar_core.models.audit import Audit
 from radar_core.models.finding import Finding, Recommendation
 from radar_core.models.methodology import Category, Criterion
@@ -65,6 +66,7 @@ def render_report(session: Session, repo_name: str) -> str:
         lines.extend(
             _render_category_block(
                 session,
+                scoring_run.audit_id,
                 category,
                 category_scores.get(category.id),
                 criterion_scores,
@@ -119,12 +121,17 @@ def _render_category_header(category: Category, category_score: Score | None) ->
     )
 
 
-def _render_criterion_status_line(criterion: Criterion, criterion_score: Score | None) -> str:
+def _render_criterion_status_line(
+    criterion: Criterion, criterion_score: Score | None, measurement: LiveMeasurement | None
+) -> str:
     if criterion_score is None:
         return f"- {criterion.name}: not scored this run"
     if criterion_score.na_reason is not None:
         return f"- {criterion.name}: N/A -- {criterion_score.na_reason}"
-    return f"- {criterion.name}: {score_out_of_100(criterion_score.value)}"
+    line = f"- {criterion.name}: {score_out_of_100(criterion_score.value)}"
+    if measurement is not None:
+        line += f" (measured on {measurement.host}, {measurement.measured_at.date()})"
+    return line
 
 
 def _render_finding_lines(
@@ -139,6 +146,7 @@ def _render_finding_lines(
 
 def _render_category_block(
     session: Session,
+    audit_id: int,
     category: Category,
     category_score: Score | None,
     criterion_scores: dict[int | None, Score],
@@ -152,7 +160,8 @@ def _render_category_block(
     ).all()
     for criterion in criteria:
         criterion_score = criterion_scores.get(criterion.id)
-        lines.append(_render_criterion_status_line(criterion, criterion_score))
+        measurement = get_live_measurement(session, audit_id, criterion.name)
+        lines.append(_render_criterion_status_line(criterion, criterion_score, measurement))
         for finding in findings_by_criterion.get(criterion.id, []):
             lines.extend(_render_finding_lines(finding, recommendation_by_finding))
     lines.append("")

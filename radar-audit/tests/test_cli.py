@@ -1,3 +1,4 @@
+import pytest
 from radar_audit.cli import app
 from sqlmodel import Session, select
 from typer.testing import CliRunner
@@ -36,6 +37,20 @@ def test_dry_run_prints_plan_and_writes_nothing_to_disk(tmp_path):
     assert "radon-raw" not in result.stdout
     assert "static-loc-count" not in result.stdout
     assert not (tmp_path / "radar.db").exists()
+
+
+@pytest.mark.parametrize("command", ["run", "audit"])
+def test_live_checks_are_planned_only_when_allowed(tmp_path, command):
+    init_git_repo(tmp_path / "repos" / "sample-repo")
+    config_path = _write_config(tmp_path, tmp_path / "repos", ["sample-repo"])
+    arguments = [command, "sample-repo", "--config", str(config_path), "--dry-run"]
+
+    default = runner.invoke(app, arguments)
+    allowed = runner.invoke(app, [*arguments, "--allow-live-checks"])
+
+    assert default.exit_code == allowed.exit_code == 0
+    assert "mdn-http-observatory" not in default.stdout
+    assert "mdn-http-observatory" in allowed.stdout
 
 
 def test_run_without_repo_name_or_all_fails(tmp_path):
