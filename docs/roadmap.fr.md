@@ -256,6 +256,7 @@ Corriger d'abord les notes existantes, puis ajouter les critères manquants. Rai
 - [x] DOCS-022 - Concevoir les vérifications qui demandent une application lancée : elles mesurent celle qui est déployée, sur activation à chaque audit ([ADR 0016](adr/0016-deployed-application-checks.md)) ; une application locale donne des notes fausses
 - [x] FEAT-070 - En-têtes de sécurité HTTP (4.6b), premier critère mesuré sur l'application déployée : 100 moins les pénalités de MDN HTTP Observatory, sur activation avec `--allow-live-checks`
 - [x] FIX-055 - Une décision humaine sur un finding était perdue quand le même commit était noté à nouveau sans mesurer son critère (vérifications live désactivées, échec d'un outil) : le finding est maintenant gardé jusqu'à la prochaine mesure du critère
+- [x] FIX-056 - Un verdict annulé pouvait revenir quand le même commit était audité à nouveau, repris d'un commit plus ancien : un audit n'efface plus de findings, le scoring suivant les remplace après avoir lu chaque décision humaine
 
 **3. Gains rapides**
 

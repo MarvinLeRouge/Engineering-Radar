@@ -102,10 +102,12 @@ def test_rendering_the_report_of_many_findings_succeeds(tight_session, tmp_path)
     assert "type error 79" in render_report(tight_session, "big")
 
 
-def test_cleaning_up_many_stale_findings_before_a_rerun_succeeds(tight_session, tmp_path):
+def test_detaching_many_findings_before_a_rerun_succeeds(tight_session, tmp_path):
     audit, _ = _audit_with_findings(tight_session, tmp_path, tool_result=True)
 
     _cleanup_stale_tool_results(tight_session, audit)
     tight_session.commit()
 
-    assert tight_session.exec(select(Finding)).all() == []
+    findings = tight_session.exec(select(Finding)).all()
+    assert len(findings) == _FINDINGS
+    assert {f.tool_result_id for f in findings} == {None}
