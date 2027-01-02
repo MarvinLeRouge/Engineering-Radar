@@ -1,5 +1,7 @@
+import sqlite3
 import subprocess
 import time
+from contextlib import closing
 
 from radar_audit.cli import DEFAULT_RUNNERS
 from radar_audit.config import PortfolioConfig
@@ -344,7 +346,7 @@ def test_execute_audit_after_score_does_not_raise_fk_integrity_error_on_rerun(db
     # Regression test for the run -> score -> run sequence: scoring creates Finding
     # rows referencing the first run's ToolResult rows (e.g. the design-doc-presence
     # normalizer's "no architectural documentation found" finding, since this repo has
-    # no DESIGN.md). Re-running the audit must delete those Finding rows before
+    # no DESIGN.md). Re-running the audit must detach those Finding rows before
     # deleting the stale ToolResult rows they reference, or the FK raises IntegrityError.
     repo_path = tmp_path / "repo"
     init_git_repo(repo_path)
@@ -374,6 +376,31 @@ def test_execute_audit_after_score_does_not_raise_fk_integrity_error_on_rerun(db
     remaining_result_ids = {r.id for r in remaining_results}
     assert len(remaining_result_ids) > 0
     assert remaining_result_ids.isdisjoint(first_result_ids)
+    # The findings of the last scoring stay in the report until the next one replaces them.
+    kept = db_session.exec(select(Finding).where(Finding.scoring_run_id == scoring_run.id)).all()
+    assert len(kept) == len(findings_after_score)
+    assert all(f.tool_result_id is None for f in kept)
+
+
+def test_a_first_audit_does_not_lock_the_database_while_tools_run(db_session, tmp_path):
+    # Tools take minutes: a verdict set in the dashboard meanwhile must not fail on a lock.
+    init_git_repo(tmp_path / "repo")
+    config = PortfolioConfig(repos_root=tmp_path, repositories=["repo"])
+    database = db_session.get_bind().url.database
+    wrote = []
+
+    class _WritingRunner(_StubRunner):
+        scope = "repo"
+
+        def run(self, target_path, exclude_paths):
+            with closing(sqlite3.connect(database, timeout=0)) as other:
+                other.execute("BEGIN IMMEDIATE")
+                wrote.append(True)
+            return super().run(target_path, exclude_paths)
+
+    execute_audit(db_session, config, "repo", [_WritingRunner()])
+
+    assert wrote == [True]
 
 
 def test_execute_audit_preserves_a_human_set_verdict_finding_across_rerun(db_session, tmp_path):

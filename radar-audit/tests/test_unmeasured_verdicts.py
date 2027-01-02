@@ -1,5 +1,7 @@
 """Human decisions on a criterion that a later audit of the same commit does not measure."""
 
+import subprocess
+
 import pytest
 from radar_audit.config import PortfolioConfig
 from radar_audit.orchestrator import execute_audit
@@ -166,3 +168,25 @@ def test_a_decision_survives_a_crash_during_scoring(audit, db_session, monkeypat
     findings = db_session.exec(select(Finding)).all()
     verdicts = [f.human_verdict for f in findings if f.description.startswith(CSP["name"])]
     assert verdicts == [HumanVerdict.FALSE_POSITIVE]
+
+
+def test_a_reverted_verdict_from_an_older_commit_does_not_come_back(audit, db_session, tmp_path):
+    audit(CSP)
+    _decide(db_session, CSP["name"], human_verdict=HumanVerdict.FALSE_POSITIVE)
+    commit = ["git", "commit", "--allow-empty", "-qm", "next"]
+    subprocess.run(commit, cwd=tmp_path / "repo", check=True)
+    run = audit(CSP)
+
+    def latest():
+        findings = db_session.exec(select(Finding).where(Finding.scoring_run_id == run.id)).all()
+        return next(f for f in findings if f.description.startswith(CSP["name"]))
+
+    assert latest().human_verdict == HumanVerdict.FALSE_POSITIVE
+    reverted = latest()
+    reverted.human_verdict = HumanVerdict.UNREVIEWED
+    db_session.add(reverted)
+    db_session.commit()
+
+    audit(CSP)
+
+    assert latest().human_verdict == HumanVerdict.UNREVIEWED

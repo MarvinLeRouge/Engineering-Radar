@@ -4,19 +4,15 @@ from __future__ import annotations
 
 import subprocess
 import time
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import structlog
 from radar_core.db import persisted_id
-from radar_core.enums import FindingStatus, HumanVerdict
 from radar_core.models.audit import Audit, ToolResult
-from radar_core.models.finding import Finding, Recommendation
-from radar_core.models.links import FindingImprovementTaskLink
+from radar_core.models.finding import Finding
 from radar_core.models.repository import Repository
-from sqlmodel import Session, select
-from sqlmodel.sql.expression import SelectOfScalar
+from sqlmodel import Session, col, select, update
 
 from radar_audit.config import PortfolioConfig
 from radar_audit.discovery import SubProject, discover_subprojects
@@ -217,66 +213,28 @@ def execute_audit(
 
 
 def _cleanup_stale_tool_results(session: Session, audit: Audit) -> None:
-    existing_results = session.exec(select(ToolResult).where(ToolResult.audit_id == audit.id)).all()
-    if existing_results:
-        # Subqueries, not lists of ids: SQLite caps bound parameters (32766) per statement.
-        audit_result_ids = select(ToolResult.id).where(ToolResult.audit_id == audit.id)
-        stale_findings = session.exec(
-            select(Finding).where(Finding.tool_result_id.in_(audit_result_ids))  # type: ignore[union-attr]
-        ).all()
-        findings_to_delete = _detach_human_set_findings(session, stale_findings)
-        # Detached findings no longer point at this audit's results, so this keeps only the rest.
-        session.flush()
-        stale_finding_ids = select(Finding.id).where(
-            Finding.tool_result_id.in_(audit_result_ids)  # type: ignore[union-attr]
-        )
-        _delete_dependents(session, stale_finding_ids)
-        session.flush()
-        for finding in findings_to_delete:
-            session.delete(finding)
-        session.flush()
-    for result in existing_results:
-        session.delete(result)
+    """Delete the audit's previous tool results, detaching the findings that point to them.
 
+    No finding is deleted here: run and score commit in separate sessions, and the next scoring
+    reads what a human last decided on each finding, a reverted verdict included, before it
+    replaces them (radar_audit.scoring._collect_carried_verdicts).
 
-def _detach_human_set_findings(
-    session: Session, stale_findings: Sequence[Finding]
-) -> list[Finding]:
-    """Split stale_findings into those safe to delete now and those to merely detach.
-
-    A human-set status/verdict must survive this rerun: run and score commit in
-    separate sessions, so by the time score_repository's own carry-forward looks
-    for it, it is too late if this cleanup already deleted the only copy. Detach
-    these findings from the ToolResult about to be deleted instead of deleting
-    them -- score_repository's own wipe-and-recreate (scoped by scoring_run_id)
-    still finds and cleans them up, but only after reading their verdict for the
-    fingerprint-based carry-forward (radar_audit.scoring._collect_carried_verdicts).
+    shortcut: a reverted verdict is only known from its finding, so an older run's verdict comes
+    back if that next scoring does not measure the criterion; store reverts if that happens.
     """
-    findings_to_delete = []
-    for finding in stale_findings:
-        if finding.status != FindingStatus.OPEN or finding.human_verdict != HumanVerdict.UNREVIEWED:
-            finding.tool_result_id = None
-            session.add(finding)
-        else:
-            findings_to_delete.append(finding)
-    return findings_to_delete
-
-
-def _delete_dependents(
-    session: Session, stale_finding_ids: SelectOfScalar[int] | SelectOfScalar[None]
-) -> None:
-    stale_recommendations = session.exec(
-        select(Recommendation).where(Recommendation.finding_id.in_(stale_finding_ids))  # type: ignore[attr-defined]
-    ).all()
-    for recommendation in stale_recommendations:
-        session.delete(recommendation)
-    stale_task_links = session.exec(
-        select(FindingImprovementTaskLink).where(
-            FindingImprovementTaskLink.finding_id.in_(stale_finding_ids)  # type: ignore[attr-defined]
-        )
-    ).all()
-    for task_link in stale_task_links:
-        session.delete(task_link)
+    stale_results = session.exec(select(ToolResult).where(ToolResult.audit_id == audit.id)).all()
+    if not stale_results:
+        # Even an UPDATE matching nothing would lock the database until every tool has run.
+        return
+    # A subquery, not a list of ids: SQLite caps bound parameters (32766) per statement.
+    stale_result_ids = select(ToolResult.id).where(ToolResult.audit_id == audit.id)
+    session.exec(
+        update(Finding)
+        .where(col(Finding.tool_result_id).in_(stale_result_ids))
+        .values(tool_result_id=None)
+    )
+    for result in stale_results:
+        session.delete(result)
 
 
 def _run_planned_tools(
