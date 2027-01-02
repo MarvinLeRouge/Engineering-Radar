@@ -62,7 +62,7 @@ render_report (report.py) → Markdown file             ← `radar-audit report`
 - **Stack/scope filtering happens at planning time.** `planned_runs()` cross-references each sub-project's detected stack against each runner's `supported_stacks`, and its `scope` (`repo` vs `subproject`) against the sub-project layout, so language-specific tools never run against the wrong stack.
 - **Worktrees and git-ignored paths are excluded globally**, not per runner: `compute_exclude_paths` and `compute_ignored_paths` run once per audit and their result is threaded into every runner's `exclude_paths`, since several early runners independently double-counted nested worktree files before this was centralized.
 - **Tests and migrations are excluded per criterion**: only runners whose `excluded_zones` name them skip them, so a criterion such as test coverage still sees the tests.
-- **Human verdicts survive re-audits.** A verdict, status or note set on a finding is carried to the matching finding of the next scoring run through `Finding.fingerprint`.
+- **Human verdicts survive re-audits.** A verdict, status or note set on a finding is carried to the matching finding of the next scoring run through `Finding.fingerprint`. When the same commit is scored again without measuring a criterion, the findings a human decided on stay in the report until that criterion is measured again.
 - **`--dry-run` never touches the database or invokes any external tool**; it only prints the resolved plan, which makes it safe to use for debugging `portfolio.yaml` or stack detection.
 - **Never assumes a database location.** `RADAR_DATABASE_URL` must be set explicitly for any non-dry-run invocation; see [`docs/operations.md`](../operations.md#secrets) for the reasoning.
 

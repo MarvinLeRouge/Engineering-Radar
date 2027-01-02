@@ -254,6 +254,7 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 - [x] FEAT-069 - AuthN/authZ hygiene (4.6a): HTTP routes with no visible access check (FastAPI, NestJS, Fastify, Express, Laravel); Semgrep's authN/authZ rulesets were tried first and found nothing on access control
 - [x] DOCS-022 - Design the checks that need a running application: they measure the deployed one, opt-in per run ([ADR 0016](adr/0016-deployed-application-checks.md)); a local application gives wrong scores
 - [x] FEAT-070 - HTTP security headers (4.6b), first criterion measured on the deployed application: 100 minus the penalties of MDN HTTP Observatory, opt-in with `--allow-live-checks`
+- [x] FIX-055 - A human decision on a finding was lost when the same commit was scored again without measuring its criterion (live checks off, tool failure): the finding is now kept until the criterion is measured again
 
 **3. Quick wins**
 
