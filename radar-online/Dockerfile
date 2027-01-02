@@ -1,6 +1,8 @@
 FROM python:3.14-slim
 
-RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+# The base image's pip is unused (uv installs everything) and vendors a vulnerable setuptools.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y --root-user-action=ignore pip
 
 WORKDIR /workspace
 

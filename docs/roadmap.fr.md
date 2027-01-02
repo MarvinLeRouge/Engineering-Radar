@@ -232,6 +232,7 @@ Publication hébergée et multi-utilisateur du score global et des scores par ca
 - [x] CHORE-017 - Modèle de pull request standard et règle de titre de PR dans CONTRIBUTING
 - [x] DOCS-024 - Aligner l'introduction du README sur les autres projets du portfolio (menu de langue, titre, accroche, badges de stack et de qualité, Concept)
 - [x] DOCS-025 - Aligner les sections du README sur les autres projets du portfolio (noms, ordre, un pictogramme par section), ajouter Démarrage, Stack technique et Architecture, corriger la version de Node.js et le statut de radar-online
+- [x] FIX-053 - CVE des images de conteneur (4.4) : retirer des trois images Python le `pip` inutilisé de l'image de base, son `setuptools` 70.3.0 embarqué portait leur seule CVE corrigeable (CVE-2025-47273)
 
 ## Section 11 - Règles de notation v1.1 et nouveaux critères
 
