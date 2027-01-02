@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import structlog
@@ -15,7 +14,7 @@ from radar_core.models.links import FindingImprovementTaskLink
 from radar_core.models.methodology import Category, Criterion, MethodologyVersion
 from radar_core.models.repository import Repository
 from radar_core.models.scoring import Score, ScoringRun
-from sqlalchemy import func
+from sqlalchemy import ColumnElement, func, not_, or_
 from sqlmodel import Session, col, select
 
 from radar_audit.normalizers import CRITERION_NORMALIZERS
@@ -112,10 +111,7 @@ def _score_run(
     scoring_run: ScoringRun,
     carried_verdicts: dict[str, CarriedVerdict],
 ) -> ScoringRun:
-    existing_findings = session.exec(
-        select(Finding).where(Finding.scoring_run_id == scoring_run.id)
-    ).all()
-    _wipe_scoring_run_data(session, scoring_run, existing_findings)
+    _wipe_scoring_run_data(session, scoring_run)
 
     scoring_run.scored_at = datetime.now(UTC)
     session.add(scoring_run)
@@ -124,8 +120,11 @@ def _score_run(
     tool_results = list(session.exec(select(ToolResult).where(ToolResult.audit_id == audit.id)))
     scored_by_category = _run_normalizers(session, scoring_run, methodology_version, tool_results)
 
+    unmeasured_finding_ids = _drop_measured_decisions(session, scoring_run)
     _carry_forward_human_verdicts(session, scoring_run, carried_verdicts)
-    promote_improvement_tasks(session, scoring_run)
+    # One commit for both steps: a crash in between must not lose the decisions.
+    session.commit()
+    promote_improvement_tasks(session, scoring_run, unmeasured_finding_ids)
 
     category_scores = _write_category_scores(session, scoring_run, scored_by_category)
     _write_global_score(session, scoring_run, category_scores)
@@ -133,37 +132,67 @@ def _score_run(
     return scoring_run
 
 
-def _wipe_scoring_run_data(
-    session: Session, scoring_run: ScoringRun, existing_findings: Sequence[Finding]
-) -> None:
-    existing_scores = session.exec(
-        select(Score).where(Score.scoring_run_id == scoring_run.id)
-    ).all()
-    for existing in existing_scores:
-        session.delete(existing)
+# A status or verdict only a human can set: normalizers create findings OPEN and UNREVIEWED.
+_HUMAN_SET = or_(
+    col(Finding.status) != FindingStatus.OPEN,
+    col(Finding.human_verdict) != HumanVerdict.UNREVIEWED,
+)
 
+
+def _wipe_scoring_run_data(session: Session, scoring_run: ScoringRun) -> None:
+    """Delete the run's scores and findings, except the findings a human decided on.
+
+    Those may be the only copy of the decision: they stay until their criterion is known to
+    be measured again (see _drop_measured_decisions).
+    """
+    for score in session.exec(select(Score).where(Score.scoring_run_id == scoring_run.id)).all():
+        session.delete(score)
+    _delete_findings(session, col(Finding.scoring_run_id) == scoring_run.id, not_(_HUMAN_SET))
+
+
+def _drop_measured_decisions(session: Session, scoring_run: ScoringRun) -> set[int]:
+    """Delete the earlier findings a human decided on whose criterion was just scored: the new
+    findings replace them, or the issue is fixed. Return the ids of those left.
+
+    Call it before the verdicts are carried forward: until then, only earlier findings of the
+    run hold a human decision.
+
+    shortcut: a criterion fed by several tools is scored as soon as one of them succeeds, so a
+    decision on a failed tool's finding still goes; track measured tools if that happens.
+    """
+    earlier = (col(Finding.scoring_run_id) == scoring_run.id, _HUMAN_SET)
+    scored_criteria = select(Score.criterion_id).where(
+        Score.scoring_run_id == scoring_run.id, Score.level == ScoreLevel.CRITERION
+    )
+    _delete_findings(session, *earlier, col(Finding.criterion_id).in_(scored_criteria))
+    kept_ids = session.exec(select(Finding.id).where(*earlier)).all()
+    return {finding_id for finding_id in kept_ids if finding_id is not None}
+
+
+def _delete_findings(session: Session, *conditions: ColumnElement[bool]) -> None:
+    """Delete the matching findings with their recommendations and task links."""
     # A subquery, not a list of ids: SQLite caps bound parameters (32766) per statement.
-    existing_finding_ids = select(Finding.id).where(Finding.scoring_run_id == scoring_run.id)
-    existing_recommendations = session.exec(
-        select(Recommendation).where(Recommendation.finding_id.in_(existing_finding_ids))  # type: ignore[attr-defined]
+    finding_ids = select(Finding.id).where(*conditions)
+    recommendations = session.exec(
+        select(Recommendation).where(Recommendation.finding_id.in_(finding_ids))  # type: ignore[attr-defined]
     ).all()
-    for existing_recommendation in existing_recommendations:
-        session.delete(existing_recommendation)
-    existing_task_links = session.exec(
+    for recommendation in recommendations:
+        session.delete(recommendation)
+    task_links = session.exec(
         select(FindingImprovementTaskLink).where(
-            FindingImprovementTaskLink.finding_id.in_(existing_finding_ids)  # type: ignore[attr-defined]
+            FindingImprovementTaskLink.finding_id.in_(finding_ids)  # type: ignore[attr-defined]
         )
     ).all()
-    for existing_task_link in existing_task_links:
-        session.delete(existing_task_link)
+    for task_link in task_links:
+        session.delete(task_link)
     # Flush the Recommendation/link deletes before deleting their parent Findings:
     # SQLAlchemy's unit of work does not infer delete ordering across unrelated mapped
     # classes (no relationship() is declared between Finding and either of them), so
     # without this the DELETE statements can be batched in an order that violates the
     # FK constraint.
     session.flush()
-    for existing_finding in existing_findings:
-        session.delete(existing_finding)
+    for finding in session.exec(select(Finding).where(*conditions)).all():
+        session.delete(finding)
 
 
 def _run_normalizers(
@@ -210,14 +239,16 @@ def _collect_carried_verdicts(
     out empty: scoping this lookup to only the current `scoring_run.id` would make
     carry-forward a no-op on every real re-audit, the exact case it exists for.
     Ordered by `ScoringRun.scored_at` ascending, so a dict comprehension's
-    last-write-wins semantics keep the most recent verdict per fingerprint.
+    last-write-wins semantics keep the most recent verdict per fingerprint. Within one run,
+    human-set findings come last: a scoring that crashed can leave the finding a human decided
+    on next to its new, undecided copy.
     """
     historical_findings = session.exec(
         select(Finding)
         .join(ScoringRun, ScoringRun.id == Finding.scoring_run_id)  # type: ignore[arg-type]
         .join(Audit, Audit.id == ScoringRun.audit_id)  # type: ignore[arg-type]
         .where(Audit.repository_id == repository.id)
-        .order_by(ScoringRun.scored_at)  # type: ignore[arg-type]
+        .order_by(col(ScoringRun.scored_at), _HUMAN_SET)
     ).all()
     image_subprojects = _legacy_image_subprojects(session, repository)
     latest: dict[str, CarriedVerdict] = {}
@@ -282,7 +313,6 @@ def _carry_forward_human_verdicts(
             continue
         finding.status, finding.human_verdict, finding.verdict_note = verdict
         session.add(finding)
-    session.commit()
 
 
 def _write_category_score(

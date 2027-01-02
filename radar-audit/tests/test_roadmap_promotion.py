@@ -66,6 +66,23 @@ def test_two_findings_in_the_same_criterion_and_file_share_one_task(db_session):
     assert len(links) == 2
 
 
+def test_an_unmeasured_finding_does_not_rewrite_the_task_it_shares(db_session):
+    _, _, scoring_run, mv = _setup(db_session)
+    criterion = get_criterion(db_session, mv.id, "Code quality", "Linter clean pass rate")
+    kept = _add_finding(db_session, scoring_run, criterion, "E501: line too long", "src/a.py")
+    other = _add_finding(db_session, scoring_run, criterion, "F401: unused import", "src/a.py")
+    promote_improvement_tasks(db_session, scoring_run)
+    other.fingerprint = None  # no longer part of any task, as if it had been deleted
+    db_session.add(other)
+    db_session.commit()
+
+    promote_improvement_tasks(db_session, scoring_run, {kept.id})
+
+    task = db_session.exec(select(ImprovementTask)).one()
+    assert "E501: line too long" in task.description
+    assert "F401: unused import" in task.description
+
+
 def test_description_includes_recommendation_and_each_finding(db_session):
     _, _, scoring_run, mv = _setup(db_session)
     criterion = get_criterion(db_session, mv.id, "Code quality", "Linter clean pass rate")

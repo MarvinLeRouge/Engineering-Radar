@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 
 from radar_core.db import persisted_id
 from radar_core.enums import FindingSeverity, RoadmapStatus
@@ -37,7 +38,9 @@ _PRIORITY_DECIMALS = 1
 _DUPLICATION_FILES_PATTERN = re.compile(r"Duplicated block between (\S+):\d+-\d+ and (\S+):\d+-\d+")
 
 
-def promote_improvement_tasks(session: Session, scoring_run: ScoringRun) -> None:
+def promote_improvement_tasks(
+    session: Session, scoring_run: ScoringRun, unmeasured_finding_ids: Collection[int] = ()
+) -> None:
     """Group this scoring run's Findings into ImprovementTask/RoadmapItem rows.
 
     Upserts by repository and stable group key (radar_core.improvement_task_grouping) so a
@@ -46,11 +49,18 @@ def promote_improvement_tasks(session: Session, scoring_run: ScoringRun) -> None
     FEAT-022 -- only membership (which findings are linked) and the derived
     priority get refreshed on every call.
 
+    `unmeasured_finding_ids`: findings kept from an earlier scoring of a criterion this run did
+    not measure. They are only part of what was found then, so their tasks stay as they were.
+
     Deliberately does not filter by Finding.status/human_verdict: excluding a
     dismissed finding from promotion is the separate, not-yet-built on-demand
     recalculation feature (docs/roadmap.md Section 8), out of scope here.
     """
-    findings = list(session.exec(select(Finding).where(Finding.scoring_run_id == scoring_run.id)))
+    findings = [
+        finding
+        for finding in session.exec(select(Finding).where(Finding.scoring_run_id == scoring_run.id))
+        if finding.id not in unmeasured_finding_ids
+    ]
     if not findings:
         return
 
