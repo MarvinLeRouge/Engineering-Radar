@@ -325,6 +325,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(audit)* Drop vulture findings on framework-used names (FIX-050)
 - *(audit)* Count workspace member usage in dead code (FIX-051)
 - *(radar-audit)* Keep improvement tasks separate per repository
+- *(docker)* Remove unused pip from the Python images (FIX-053)
 
 ### 🚜 Refactor
 

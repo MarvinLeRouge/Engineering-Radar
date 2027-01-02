@@ -231,6 +231,7 @@ Hosted, multi-user publication of the global and category scores, with public re
 - [x] CHORE-017 - Standard pull request template and PR title rule in CONTRIBUTING
 - [x] DOCS-024 - Align the README introduction with the other portfolio projects (language menu, title, tagline, stack and quality badges, Concept)
 - [x] DOCS-025 - Align the README sections with the other portfolio projects (names, order, one pictogram per section), add Getting started, Tech stack and Architecture, correct the Node.js version and the radar-online status
+- [x] FIX-053 - Container image CVEs (4.4): remove the base image's unused `pip` from the three Python images, its vendored `setuptools` 70.3.0 carried their only fixable CVE (CVE-2025-47273)
 
 ## Section 11 - Scoring rules v1.1 and new criteria
 
