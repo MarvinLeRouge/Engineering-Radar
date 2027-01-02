@@ -553,7 +553,7 @@ _SOURCE_EXTENSIONS = frozenset({".py", ".js", ".ts", ".jsx", ".tsx", ".php"})
 # target_path -- .venv and __pycache__ are mandatory here too, not just node_modules/
 # vendor, since target_path is a developer's live checkout, not a fresh clone.
 _EXCLUDED_SOURCE_DIRNAMES = frozenset(
-    {"node_modules", "vendor", ".git", "dist", "build", ".venv", "__pycache__"}
+    {"node_modules", "vendor", ".git", "dist", "build", ".venv", "venv", "coverage", "__pycache__"}
 )
 
 

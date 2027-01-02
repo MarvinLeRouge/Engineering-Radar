@@ -294,7 +294,7 @@ def test_execute_audit_seeds_the_taxonomy(db_session, tmp_path):
 
     version = db_session.exec(
         select(MethodologyVersion).where(
-            MethodologyVersion.version_label == "Quality Framework v1.1"
+            MethodologyVersion.version_label == "Quality Framework v1.2"
         )
     ).first()
     assert version is not None

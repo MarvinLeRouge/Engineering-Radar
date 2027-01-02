@@ -2,9 +2,9 @@
 
 ---
 
-# Quality Framework v1.1
+# Quality Framework v1.2
 
-> Statut : **v1.0 gelée, 2026-08-26 ; règles de notation v1.1 depuis le 2026-12-24 (§6).** Revu point par point (taxonomie, archétypes de scoring, poids, pénalités critiques, gestion N/A/données manquantes, critères par catégorie, lacunes d'outillage) directement avec le développeur, la même discipline de revue appliquée à `open-decisions.md` pour la Phase 0. C'est la méthodologie de référence pour la Phase 3 (calibration pilote) et au-delà, selon les règles de versioning du §6.
+> Statut : **v1.0 gelée, 2026-08-26 ; règles de notation v1.1 depuis le 2026-12-24, poids des catégories v1.2 depuis le 2027-01-02 (§6).** Revu point par point (taxonomie, archétypes de scoring, poids, pénalités critiques, gestion N/A/données manquantes, critères par catégorie, lacunes d'outillage) directement avec le développeur, la même discipline de revue appliquée à `open-decisions.md` pour la Phase 0. C'est la méthodologie de référence pour la Phase 3 (calibration pilote) et au-delà, selon les règles de versioning du §6.
 >
 > S'appuie sur `docs/system-design.md` (modèle de données §5, système de confiance §8, stratégie de versioning §9, repris tels quels, non répétés ici) et `docs/toolchain.md` (outils validés + candidats, Phase 1/Phase 2). Remplace `system-design.md`§6-7 comme référence faisant autorité pour la taxonomie/le scoring.
 
@@ -253,9 +253,9 @@ Délibérément cadré pour un profil de développeur solo, pas une stack d'obse
 
 | # | Critère | Archétype | Preuve / outil | Confiance | Notes |
 |---|---|---|---|---|---|
-| 12.1 | Secrets jamais codés en dur | - | Partage la preuve avec 4.2, cadrage Gestion de la configuration (« la config est-elle externalisée ») vs cadrage Sécurité (« un secret a-t-il déjà fuité ») | HAUTE | Référence croisée, pas pondéré deux fois |
-| 12.2 | Séparation des environnements | A | Heuristique : `.env.example`/`.env.testing`/`.env.prod.example` distincts ou équivalent, exemple réel observé sur Summit-Stats lors de la Phase 1 | MOYENNE | |
-| 12.3 | Validation de la config au démarrage | C | Heuristique : Pydantic Settings (Python) / motif de validation de config Laravel présent | MOYENNE | Aucun outil dédié validé, heuristique de motif de code |
+| 12.1 | Secrets jamais codés en dur | - | Renvoie à 4.2, qui note la même preuve | - | Affiché `N/A` avec la raison : ni poids, ni note, ni finding propres |
+| 12.2 | Séparation des environnements | A | Modèles de fichiers d'environnement versionnés. Dépôt avec un fichier compose de production : un modèle local (`.env.example`) et un de production (`app.env.example`, `secrets.env.example`, `.env.prod.example`) → 10, un seul → 5, aucun → 0. Autre dépôt : un modèle → 10, aucun → 0 | MOYENNE | Les modèles de test sont ignorés. `N/A` si aucune variable d'environnement n'est lue et qu'il n'y a aucun modèle |
+| 12.3 | Validation de la config au démarrage | C | Lue dans le code source : un schéma (Pydantic Settings, zod, Joi, envalid) → 10, au moins une variable obligatoire contrôlée à la main → 5, aucun contrôle → 0 | MOYENNE | Les tests, les scripts de seed, la configuration de build et le frontend sont ignorés. `N/A` si aucune variable d'environnement n'est lue. La meilleure preuve du dépôt l'emporte : un service sans schéma peut être masqué par un autre |
 
 ### 4.13 Qualité des données : périmètre restreint (selon le signal D8/§1)
 
@@ -322,4 +322,4 @@ Identifiant : **Quality Framework v1.0**, gelé le 2026-08-26, selon le format e
 
 **Amendement du 2027-01-02 (FEAT-070)** : 4.6b est maintenant noté, sur l'application déployée et seulement si l'audit l'autorise. Il garde les pénalités de MDN HTTP Observatory au lieu de la note graduée du §2, qui ignorerait le poids de chaque en-tête. La version de l'outil est fixée, pour qu'une nouvelle version ne change pas les notes à elle seule. Pas de changement de version, pour la même raison que 4.6a. Un audit lancé sans l'option n'a pas de mesure : 4.6b redevient « pas encore audité » et la note de Sécurité peut bouger.
 
-**Version 1.2, décidée le 2027-01-02 (DOCS-023), pas encore en vigueur** : le poids des catégories de moins de trois critères baisse (§3.1). FEAT-071 crée l'enregistrement `MethodologyVersion` en même temps que la catégorie 12 ; d'ici là, les notes utilisent les poids de la v1.1. C'est une version MINEURE : à mesures égales, aucune note globale du portfolio ne bouge de plus de 2 points sur 100 (`system-design.md`§9).
+**Version 1.2, 2027-01-02** : le poids des catégories de moins de trois critères baisse (§3.1, DOCS-023), et la catégorie 12 est notée pour la première fois (FEAT-071) : 12.2 et 12.3 lisent les fichiers du dépôt, 12.1 renvoie à 4.2. C'est une version MINEURE : à mesures égales, les nouveaux poids ne déplacent aucune note globale du portfolio de plus de 2 points sur 100 (`system-design.md`§9). La première note de la catégorie 12 peut ajouter son propre saut, sur tout audit noté à partir de maintenant. Les verdicts humains sont conservés.

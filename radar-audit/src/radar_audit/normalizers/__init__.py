@@ -15,6 +15,7 @@ from radar_audit.normalizers.ci_health import normalize_ci_health
 from radar_audit.normalizers.ci_test_execution import normalize_ci_test_execution
 from radar_audit.normalizers.code_duplication import normalize_code_duplication
 from radar_audit.normalizers.complexity_hotspots import normalize_complexity_hotspots
+from radar_audit.normalizers.config_validation import normalize_config_validation
 from radar_audit.normalizers.container_image_vulnerabilities import (
     normalize_container_image_vulnerabilities,
 )
@@ -29,6 +30,7 @@ from radar_audit.normalizers.design_doc import normalize_design_doc
 from radar_audit.normalizers.dockerfile_hardening import normalize_dockerfile_hardening
 from radar_audit.normalizers.docstring_coverage import normalize_docstring_coverage
 from radar_audit.normalizers.e2e_tests import normalize_e2e_tests
+from radar_audit.normalizers.environment_separation import normalize_environment_separation
 from radar_audit.normalizers.error_tracking import normalize_error_tracking
 from radar_audit.normalizers.health_check import normalize_health_check
 from radar_audit.normalizers.http_security_headers import normalize_http_security_headers
@@ -94,4 +96,9 @@ CRITERION_NORMALIZERS: dict[tuple[str, str], NormalizerFn] = {
     ("Observability / operations", "Structured logging"): normalize_structured_logging,
     ("Observability / operations", "Error tracking integration"): normalize_error_tracking,
     ("Observability / operations", "Health-check endpoint"): normalize_health_check,
+    ("Configuration management", "Secrets never hardcoded"): refers_to(
+        "4.2 Secrets in tracked history"
+    ),
+    ("Configuration management", "Environment separation"): normalize_environment_separation,
+    ("Configuration management", "Config validation at startup"): normalize_config_validation,
 }

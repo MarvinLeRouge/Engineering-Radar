@@ -52,7 +52,7 @@ def test_seed_taxonomy_is_idempotent(db_session):
 def test_seed_taxonomy_default_path_loads_the_real_catalog(db_session):
     version = seed_taxonomy(db_session)
 
-    assert version.version_label == "Quality Framework v1.1"
+    assert version.version_label == "Quality Framework v1.2"
 
     categories = db_session.exec(
         select(Category).where(Category.methodology_version_id == version.id)
@@ -62,14 +62,25 @@ def test_seed_taxonomy_default_path_loads_the_real_catalog(db_session):
     criteria = db_session.exec(
         select(Criterion).where(Criterion.category_id.in_([c.id for c in categories]))
     ).all()
-    assert len(criteria) == 51
+    assert len(criteria) == 52
 
     for category in categories:
         category_criteria = [c for c in criteria if c.category_id == category.id]
         assert len(category_criteria) > 0
 
-    total_category_weight = sum(c.weight for c in categories)
-    assert abs(total_category_weight - 100.0) < 0.2
+    # ADR 0017: below three criteria of its own, a category weighs less.
+    lighter = {
+        "Documentation": 4.1,
+        "API / UX / product quality": 4.1,
+        "Configuration management": 4.1,
+        "Technical debt": 4.1,
+        "Performance": 2.05,
+        "Testing & reliability": 10.0,
+        "Security": 10.0,
+    }
+    assert {c.name: c.weight for c in categories} == {
+        c.name: lighter.get(c.name, 6.15) for c in categories
+    }
 
     assert TAXONOMY_PATH.exists()
 
@@ -129,7 +140,7 @@ def test_a_criterion_added_by_a_later_version_is_its_own_origin(db_session, tmp_
 
 def test_v1_1_keeps_the_categories_criteria_and_weights_of_v1_0(db_session):
     old = seed_taxonomy(db_session, TAXONOMY_PATH.with_name("quality_framework_v1_0.yaml"))
-    new = seed_taxonomy(db_session)
+    new = seed_taxonomy(db_session, TAXONOMY_PATH.with_name("quality_framework_v1_1.yaml"))
 
     def rows(version):
         return db_session.exec(
@@ -146,3 +157,25 @@ def test_v1_1_keeps_the_categories_criteria_and_weights_of_v1_0(db_session):
         .where(Category.methodology_version_id == new.id)
     ).all()
     assert all(criterion.origin_id is not None for criterion in new_criteria)
+
+
+def test_v1_2_only_adds_secrets_never_hardcoded_to_v1_1(db_session):
+    old = seed_taxonomy(db_session, TAXONOMY_PATH.with_name("quality_framework_v1_1.yaml"))
+    new = seed_taxonomy(db_session)
+
+    def criteria(version):
+        return {
+            (category, criterion.name): criterion
+            for category, criterion in db_session.exec(
+                select(Category.name, Criterion)
+                .join(Criterion, Criterion.category_id == Category.id)
+                .where(Category.methodology_version_id == version.id)
+            ).all()
+        }
+
+    before, after = criteria(old), criteria(new)
+    added = ("Configuration management", "Secrets never hardcoded")
+    assert after.keys() - before.keys() == {added}
+    assert before.keys() <= after.keys()
+    # Same identity, so human verdicts carry over.
+    assert all(after[key].stable_id == before[key].stable_id for key in before)

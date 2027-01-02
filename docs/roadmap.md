@@ -260,7 +260,7 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 **3. Quick wins**
 
 - [x] DOCS-023 - Review category weights: Security and Testing keep theirs, categories with fewer than three criteria weigh less from v1.2 (ADR 0017)
-- [ ] FEAT-071 - Category 12 - Configuration management (12.1 refers to 4.2) - creates Quality Framework v1.2 with the weights of ADR 0017, then the portfolio is audited again
+- [x] FEAT-071 - Category 12 - Configuration management (12.1 refers to 4.2) - scores 12.2 and 12.3, creates Quality Framework v1.2 with the weights of ADR 0017
 - [ ] FEAT-072 - Category 15 - Technical debt (15.2 refers to 5.2)
 
 **4. Data and dependencies**

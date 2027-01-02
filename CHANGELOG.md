@@ -192,6 +192,7 @@ To regenerate locally, run `npx --yes git-cliff --config cliff.toml --output CHA
 - *(radar-audit)* Cross complexity hotspots with git churn
 - *(radar-audit)* Score access control on HTTP routes
 - *(radar-audit)* Score HTTP security headers of the deployed site
+- *(radar-audit)* Score configuration management under v1.2
 
 ### 🐛 Bug Fixes
 
