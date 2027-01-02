@@ -22,3 +22,4 @@ not reader-facing prose.
 | [0014](0014-radar-online-public-reports.md) | radar-online: public, sanitized reports and badges | 2026-11-07 |
 | [0015](0015-scoring-rules-v1-1.md) | Scoring rules v1.1: one piece of evidence, one score | 2026-12-24 |
 | [0016](0016-deployed-application-checks.md) | Checks that need a running application use the deployed one | 2027-01-02 |
+| [0017](0017-category-weights-v1-2.md) | Category weights follow the number of criteria below three | 2027-01-02 |

@@ -227,7 +227,7 @@ Three candidates worth flagging for Phase 2 review given the target profile (sol
 
 - Format: `Quality Framework vMAJOR.MINOR`.
 - **MINOR bump:** clarified criterion wording, adjusted evidence threshold, equivalent tool swap (same evidence, different tool), additive non-breaking criteria.
-- **MAJOR bump:** category added/removed/merged, weight redistribution beyond a defined tolerance, change to the scoring scale itself.
+- **MAJOR bump:** category added/removed/merged, weight redistribution beyond the tolerance (a global score of the portfolio moves by more than 2 points out of 100 at equal measurements, see [ADR 0017](adr/0017-category-weights-v1-2.md)), change to the scoring scale itself.
 - The taxonomy/criteria/weights are stored as versioned data (e.g. one file per `MethodologyVersion`, kept in the database and/or versioned in-repo), not embedded in code logic.
 - Every `Audit` stores the exact `MethodologyVersion` id used.
 - **Comparability rule:** audits sharing the same MAJOR version are directly comparable on a trend line; audits across a MAJOR boundary are shown as a labeled discontinuity, never silently merged.
