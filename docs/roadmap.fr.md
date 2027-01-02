@@ -253,8 +253,8 @@ Corriger d'abord les notes existantes, puis ajouter les critères manquants. Rai
 **2. Compléter la sécurité**
 
 - [x] FEAT-069 - Hygiène authN/authZ (4.6a) : routes HTTP sans contrôle d'accès visible (FastAPI, NestJS, Fastify, Express, Laravel) ; les rulesets authN/authZ de Semgrep, essayés d'abord, n'ont rien trouvé sur le contrôle d'accès
-- [ ] DOCS-022 - Concevoir les vérifications qui demandent une application lancée, en commençant par une application que l'utilisateur a déjà démarrée en local
-- [ ] FEAT-070 - En-têtes de sécurité HTTP (4.6b), premier critère utilisant une application lancée
+- [x] DOCS-022 - Concevoir les vérifications qui demandent une application lancée : elles mesurent celle qui est déployée, sur activation à chaque audit ([ADR 0016](adr/0016-deployed-application-checks.md)) ; une application locale donne des notes fausses
+- [ ] FEAT-070 - En-têtes de sécurité HTTP (4.6b), premier critère mesuré sur l'application déployée
 
 **3. Gains rapides**
 
@@ -267,7 +267,7 @@ Corriger d'abord les notes existantes, puis ajouter les critères manquants. Rai
 - [ ] FEAT-073 - Catégorie 13 - Qualité des données
 - [ ] FEAT-074 - Catégorie 11 - Gestion des dépendances (la fraîcheur demande l'accès aux registres, sur activation, de l'ADR 0012)
 
-**5. Réutiliser l'application lancée**
+**5. Réutiliser l'application déployée**
 
 - [ ] FEAT-075 - Catégorie 6 - Performance : performance frontend avec Lighthouse (lève le report de DOCS-005)
 - [ ] FEAT-076 - Catégorie 10 - API / UX / qualité produit

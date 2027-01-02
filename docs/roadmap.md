@@ -252,8 +252,8 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 **2. Complete Security**
 
 - [x] FEAT-069 - AuthN/authZ hygiene (4.6a): HTTP routes with no visible access check (FastAPI, NestJS, Fastify, Express, Laravel); Semgrep's authN/authZ rulesets were tried first and found nothing on access control
-- [ ] DOCS-022 - Design the checks that need a running application, starting with one the user has already started locally
-- [ ] FEAT-070 - HTTP security headers (4.6b), first criterion using a running application
+- [x] DOCS-022 - Design the checks that need a running application: they measure the deployed one, opt-in per run ([ADR 0016](adr/0016-deployed-application-checks.md)); a local application gives wrong scores
+- [ ] FEAT-070 - HTTP security headers (4.6b), first criterion measured on the deployed application
 
 **3. Quick wins**
 
@@ -266,7 +266,7 @@ Fix the existing scores first, then add the missing criteria. Reasons and rules 
 - [ ] FEAT-073 - Category 13 - Data quality
 - [ ] FEAT-074 - Category 11 - Dependency management (freshness needs the opt-in registry access of ADR 0012)
 
-**5. Reuse the running application**
+**5. Reuse the deployed application**
 
 - [ ] FEAT-075 - Category 6 - Performance: frontend performance with Lighthouse (lifts the DOCS-005 deferral)
 - [ ] FEAT-076 - Category 10 - API / UX / product quality
